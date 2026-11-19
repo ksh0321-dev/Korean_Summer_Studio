@@ -71,7 +71,7 @@ EFFECT_TABS = (  # (탭, ((BeautySettings 칸, 이름), ...)) — 턱 길이만 
         ("eyes", "눈 키우기"), ("nose_slim", "콧볼 축소"), ("nose_length", "코 길이 줄이기"), ("smile", "웃는 입"),
         ("face_small", "얼굴 작게 [Beta]"),  # 사람 분리 모델로 머리째 줄이고 드러난 배경만 메꾼다 (몸 모델 필요)
     )),
-    ("몸매 [Beta]", (("waist", "허리 잘록"), ("shoulders", "어깨 좁게"), ("legs", "다리 길게"))),  # 몸의 점(RTMPose) + 사람 분리
+    ("체형 [Beta]", (("waist", "허리 잘록"), ("shoulders", "어깨 좁게"), ("legs", "다리 길게"))),  # 몸의 점(RTMPose) + 사람 분리
     ("배경", (("bg_blur", "배경 흐림 (인물 모드)"),)),  # 사람 분리 모델 (몸 모델과 같은 것)
     ("메이크업", (
         ("blush", "블러셔"), ("contour", "윤곽 (쉐딩·하이라이트)"), ("eyeshadow", "아이섀도"),
@@ -84,7 +84,7 @@ BIPOLAR = {"chin"}
 EFFECT_TIPS = {  # 슬라이더에 마우스를 올리면
     "nasolabial": "콧볼 옆에서 입꼬리 바깥으로 지는 그늘을 걷어 냅니다 (피부결은 그대로).\n"
                   "100%면 거의 다 지워집니다 — 자연스럽게는 60~80%",
-    "nose_slim": "100%면 콧볼 폭이 약 10% 좁아집니다",
+    "nose_slim": "양쪽 콧볼만 코 가운데 쪽으로 좁힙니다 (코끝·콧구멍 모양은 그대로)",
 }
 BETA = {"face_small", "waist", "shoulders", "legs"}  # 아직 다듬는 중 — 자세·옷·배경에 따라 흔적이 남을 수 있다
 BETA_NOTE = ("Beta 기능: 자세·옷·배경에 따라 경계에 흔적이 남거나 귀걸이·잔머리가 겹쳐 보일 수 있어요.\n"
@@ -198,11 +198,11 @@ class BeautifyPage(QWidget):
         preset_row.addWidget(self.preset_combo, 1)
         preset_row.addWidget(self.preset_save)
         preset_row.addWidget(self.preset_delete)
-        # 몸매·얼굴 작게로 사람이 비켜난 자리의 배경을 무엇으로 메꿀지 (모델을 안 받았으면 '빠르게'로 한다)
+        # 체형·얼굴 작게로 사람이 비켜난 자리의 배경을 무엇으로 메꿀지 (모델을 안 받았으면 '빠르게'로 한다)
         self.fill_combo = QComboBox()
         for key, label in FILL_CHOICES:
             self.fill_combo.addItem(label, key)
-        self.fill_combo.setToolTip("몸매·얼굴 작게로 드러난 배경을 메꾸는 방법. MI-GAN·LaMa는 위 '모델'에서 받아야 쓰인다\n"
+        self.fill_combo.setToolTip("체형·얼굴 작게로 드러난 배경을 메꾸는 방법. MI-GAN·LaMa는 위 '모델'에서 받아야 쓰인다\n"
                                    "빠르게: 흐리게 번져 채움 · MI-GAN: 자연스럽게 (조금 느림) · LaMa: 나무결·벽지 같은 무늬를 가장 잘 이음 (더 느림)")
         self.fill_combo.setCurrentIndex(self.fill_combo.findData(BeautySettings().fill))  # 영상을 고르기 전에도 기본값으로
         self.fill_combo.currentIndexChanged.connect(self._on_effect_changed)
@@ -387,7 +387,7 @@ class BeautifyPage(QWidget):
     # ── 모델 내려받기 ────────────────────────────────────────────
 
     def _model_row(self) -> QGridLayout:
-        """얼굴(AI 보정) · 몸매(몸매·얼굴 작게) · 자막(음성 인식) · MI-GAN · LaMa(배경 메꾸기) 모델 버튼."""
+        """얼굴(AI 보정) · 체형(체형·얼굴 작게) · 자막(음성 인식) · MI-GAN · LaMa(배경 메꾸기) 모델 버튼."""
         from ks_studio.services.body import BODY_MODEL_MB, body_models_ready, download_body_models
         from ks_studio.services.face import FACE_MODEL_MB, download_face_models, face_models_ready
         from ks_studio.services.inpaint import FILL_MODELS, download_fill_model, fill_model_ready
@@ -401,7 +401,7 @@ class BeautifyPage(QWidget):
 
         self.model_buttons = {
             "face": ModelButton("얼굴", FACE_MODEL_MB, face_models_ready, download_face_models, "AI 보정 전체 (얼굴 찾기·랜드마크)"),
-            "body": ModelButton("몸매", BODY_MODEL_MB, body_models_ready, download_body_models, "몸매 보정·얼굴 작게·배경 흐림"),
+            "body": ModelButton("체형", BODY_MODEL_MB, body_models_ready, download_body_models, "체형 보정·얼굴 작게·배경 흐림"),
             "speech": ModelButton("자막", SPEECH_MODEL_MB, speech_model_ready, download_speech_model,
                                   "컷편집의 음성으로 자막 만들기 (안 받아 두면 처음 만들 때 받는다)"),
         }
@@ -409,7 +409,7 @@ class BeautifyPage(QWidget):
             self.model_buttons[kind] = ModelButton(
                 name, size, lambda kind=kind: fill_model_ready(kind),
                 lambda on_progress, kind=kind: download_fill_model(kind, on_progress),
-                "몸매·얼굴 작게로 드러난 배경 메꾸기 (효과 아래 '배경 메꾸기'에서 고른다)")
+                "체형·얼굴 작게로 드러난 배경 메꾸기 (효과 아래 '배경 메꾸기'에서 고른다)")
         for kind in ("face", "body", *FILL_MODELS):
             self.model_buttons[kind].set_missing(self._unavailable)
         self.model_buttons["speech"].set_missing(speech_unavailable_reason())
@@ -430,7 +430,7 @@ class BeautifyPage(QWidget):
         self.message.emit(f"{name} 모델 다운로드 완료", INFO)
         if kind == "face" and self._source is not None:  # 고른 영상이 있으면 바로 샘플 장면 고르기
             self._request_samples()
-        elif kind != "speech":  # 몸매·얼굴 작게·배경 메꾸기가 이제 들어간다
+        elif kind != "speech":  # 체형·얼굴 작게·배경 메꾸기가 이제 들어간다
             self._redraw()
 
     def deactivate(self) -> None:

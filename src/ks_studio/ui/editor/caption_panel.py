@@ -45,9 +45,9 @@ from ks_studio.core.subtitles import (
 )
 from ks_studio.ui.editor.caption_dialogs import ColorButton, FindReplaceDialog, GlossaryDialog
 from ks_studio.ui.widgets.video_view import CAPTION_BOTTOM_MAX
+from ks_studio.ui.theme import color as tc
 
 COL_START, COL_END, COL_TEXT, COL_TRANS = range(4)
-CURRENT_ROW = QColor(30, 110, 100)
 
 
 def format_time(seconds: float) -> str:
@@ -409,7 +409,7 @@ class CaptionPanel(QWidget):
         if row == self._current:
             return
         self.table.blockSignals(True)
-        for r, color in ((self._current, QColor(0, 0, 0, 0)), (row, CURRENT_ROW)):
+        for r, color in ((self._current, QColor(0, 0, 0, 0)), (row, tc("current_row"))):
             if 0 <= r < self.table.rowCount():
                 for col in range(self.table.columnCount()):
                     if self.table.item(r, col) is not None:

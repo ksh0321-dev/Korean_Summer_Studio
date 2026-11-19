@@ -1,4 +1,4 @@
-"""앱 맨 아래 상태 표시줄. 왼쪽 = 알림 메시지, 오른쪽 = 늘 보이는 표시 (녹화 중 · 싱크 보정 · fps).
+"""앱 맨 아래 상태 표시줄. 왼쪽 = 알림 메시지, 오른쪽 = 늘 보이는 표시 (녹화 중 · 싱크 보정 · 하이라이트 분석 · fps).
 
 알림 수준: info(6초 뒤 사라짐) · warning(15초) · error(다음 알림이 올 때까지 남음).
 지나간 알림은 메시지에 마우스를 올리면 최근 것부터 볼 수 있다.
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QLabel, QStatusBar, QWidget
 INFO, WARNING, ERROR, LIVE = "info", "warning", "error", "live"  # live = 녹화 중처럼 지금 진행 중인 것 (빨강)
 TIMEOUT_MS = {INFO: 6000, WARNING: 15000, ERROR: 0, LIVE: 0}
 HISTORY = 20
-INDICATORS = ("recording", "sync", "fps")  # 오른쪽 표시 순서
+INDICATORS = ("recording", "sync", "highlight", "fps")  # 오른쪽 표시 순서. 화면이 indicator로 보내는 이름은 모두 여기 있어야 한다
 
 
 def _set_level(label: QLabel, level: str) -> None:

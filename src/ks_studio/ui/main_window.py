@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
+    QSpacerItem,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -44,6 +46,7 @@ from ks_studio.ui.export.export_page import ExportPage
 from ks_studio.ui.recorder.close_wait_dialog import CloseWaitDialog
 from ks_studio.ui.recorder.recorder_page import RecorderPage
 from ks_studio.ui.settings.settings_dialog import SettingsDialog
+from ks_studio.ui import theme
 from ks_studio.ui.widgets.status_bar import INFO, WARNING, LogBridge, StatusBar
 
 log = logging.getLogger(__name__)
@@ -111,6 +114,7 @@ class MainWindow(QMainWindow):
 
         top_bar = QWidget()
         top_bar.setObjectName("topBar")
+        self.top_bar = top_bar
         bar = QHBoxLayout(top_bar)
         bar.setContentsMargins(12, 6, 12, 6)
 
@@ -121,7 +125,17 @@ class MainWindow(QMainWindow):
         self.project_button = QPushButton()
         self.project_button.setMenu(self._build_project_menu())
         bar.addWidget(self.project_button)
-        bar.addSpacing(24)
+        # 단계 = 상단 가운데 세그먼트 컨트롤 (맥 스타일). 양쪽 묶음 폭이 달라서, 좁은 쪽에 그 차이만큼 여백을 둬 창 가운데에 세운다.
+        # 여백은 Maximum이라 창이 좁으면 먼저 줄어든다 (단추끼리 겹치지 않는다)
+        self._balance = (QSpacerItem(0, 0, QSizePolicy.Policy.Maximum), QSpacerItem(0, 0, QSizePolicy.Policy.Maximum))
+        bar.addItem(self._balance[0])
+        bar.addStretch(1)
+
+        self.stage_segment = QWidget()
+        self.stage_segment.setObjectName("stageSegment")
+        segment = QHBoxLayout(self.stage_segment)
+        segment.setContentsMargins(2, 2, 2, 2)
+        segment.setSpacing(0)
 
         pages = [
             ("녹화", self.recorder_page),
@@ -136,11 +150,13 @@ class MainWindow(QMainWindow):
             button.setObjectName("stageButton")
             button.setCheckable(True)
             self.stage_buttons.addButton(button, index)
-            bar.addWidget(button)
+            segment.addWidget(button)
         self.stage_buttons.idClicked.connect(self._show_stage)
         self.stage_buttons.button(0).setChecked(True)
+        bar.addWidget(self.stage_segment)
 
         bar.addStretch(1)
+        bar.addItem(self._balance[1])
         self.device_status = QLabel()
         self.device_status.setObjectName("deviceStatus")
         bar.addWidget(self.device_status)
@@ -152,6 +168,8 @@ class MainWindow(QMainWindow):
         about_button.setToolTip("프로그램 정보 · 새 버전 확인")
         about_button.clicked.connect(self._open_about)
         bar.addWidget(about_button)
+        self._about_button = about_button
+        top_bar.installEventFilter(self)
 
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -186,6 +204,23 @@ class MainWindow(QMainWindow):
         self._update_checker.finished.connect(self._on_update_checked)
         if settings.check_updates:
             QTimer.singleShot(3000, self._update_checker.start)  # 켜는 데 방해되지 않게 조금 뒤에
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self.top_bar and event.type() in (QEvent.Type.Resize, QEvent.Type.LayoutRequest):
+            QTimer.singleShot(0, self._center_stages)
+        return super().eventFilter(obj, event)
+
+    def _center_stages(self) -> None:
+        """왼쪽 묶음(제목·프로젝트)과 오른쪽 묶음(장치 상태·설정·ⓘ)의 폭 차이만큼 좁은 쪽에 여백 → 세그먼트가 창 가운데."""
+        left = self.project_button.geometry().right() + 1
+        right = self.top_bar.width() - self.device_status.geometry().left()
+        if not self.device_status.text():  # 빈 글이면 설정 단추부터
+            right = self.top_bar.width() - self.settings_button.geometry().left()
+        wanted = (max(0, right - left), max(0, left - right))
+        if wanted != tuple(s.sizeHint().width() for s in self._balance):
+            for spacer, width in zip(self._balance, wanted):
+                spacer.changeSize(width, 0, QSizePolicy.Policy.Maximum)
+            self.top_bar.layout().invalidate()
 
     def closeEvent(self, event) -> None:
         """편집을 저장하고, 녹화 중이면 멈추고, 마무리할 녹화가 남았으면 끝날 때까지 기다린 뒤 닫는다 (취소 불가)."""
@@ -382,6 +417,7 @@ class MainWindow(QMainWindow):
         self.settings = settings
         self.settings.save(self._settings_path)
         apply_performance(settings)
+        theme.set_mode(settings.theme)
         self.export_page.set_default_preset(settings.default_export_preset)
         self._update_device_status()
 
@@ -391,7 +427,12 @@ class MainWindow(QMainWindow):
         dialog = SettingsDialog(self.settings, self._devices, self, shortcuts=self.editor_page.shortcut_catalog(),
                                 workspace=self._workspace())
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self._apply_settings(dialog.selected_settings())
+            if dialog.imported is not None:  # 이전 버전에서 가져옴: 그 설정 + 이전 프로젝트
+                self._apply_settings(dialog.imported)
+                self._update_title()
+                self._clean_project()
+            else:
+                self._apply_settings(dialog.selected_settings())
         dialog.deleteLater()
         self._show_stage(self.stack.currentIndex())
 

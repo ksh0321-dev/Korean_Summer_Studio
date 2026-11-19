@@ -42,7 +42,9 @@ from ks_studio.core.beauty import (
     lip_polygons,
     nose_length_pulls,
     nose_pulls,
+    nose_squeeze,
     nostril_polygon,
+    squeeze_shift,
     size_weight,
     skin_polygon,
     face_outline,
@@ -108,7 +110,7 @@ def apply(rgb: np.ndarray, landmarks: np.ndarray | None, settings: BeautySetting
           body: BodyInfo | None = None) -> np.ndarray:
     """보정한 새 RGB 배열 (바뀐 게 없으면 원본 그대로, 복사 없이).
 
-    body(사람 분리 + 몸의 점, services.reshape)가 있으면 몸매·얼굴 작게도 — 사람 층만 옮기고 배경은 그대로.
+    body(사람 분리 + 몸의 점, services.reshape)가 있으면 체형·얼굴 작게도 — 사람 층만 옮기고 배경은 그대로.
     이때 rgb는 화면 전체여야 한다 (body의 좌표가 화면 기준). 얼굴형·색 보정을 먼저 하고 사람 층 변형은 마지막에.
     """
     out = _apply_face(rgb, landmarks, settings, frame_width)
@@ -119,7 +121,7 @@ def apply(rgb: np.ndarray, landmarks: np.ndarray | None, settings: BeautySetting
     if has_face:  # 얼굴 작게도 옆얼굴·작은 얼굴은 줄인다 (다른 얼굴 효과와 같게)
         strengths["face_small"] = settings.face_small * frontal_weight(landmarks) * size_weight(landmarks, frame_width or rgb.shape[1])
     changed = out.copy() if out is rgb else out
-    # 배경 흐림을 먼저: 몸매·얼굴 작게로 드러난 배경을 흐린 배경에서 메꾸게
+    # 배경 흐림을 먼저: 체형·얼굴 작게로 드러난 배경을 흐린 배경에서 메꾸게
     blurred = blur_background(changed, body, settings.bg_blur)
     if reshape(changed, landmarks if has_face else None, strengths, body) or blurred:
         return changed
@@ -165,7 +167,7 @@ def _apply_face(rgb: np.ndarray, landmarks: np.ndarray | None, settings: BeautyS
         _eye_clear(face, lm, k["eye_clear"])
     # 윤곽 변형(갸름·광대·턱)은 서로 붙어 있어 한 변형장으로 (따로 하면 이음매가 물결친다)
     _warp(face, slim_pulls(lm, k["slim"]) + cheekbone_pulls(lm, k["cheekbone"]) + chin_pulls(lm, k["chin"]))
-    _warp(face, nose_pulls(lm, k["nose_slim"]))
+    _squeeze(face, nose_squeeze(lm, k["nose_slim"]))
     _warp(face, nose_length_pulls(lm, k["nose_length"]))
     _warp(face, smile_pulls(lm, k["smile"]))
     for zoom in eye_zooms(lm, k["eyes"]):
@@ -191,7 +193,7 @@ def apply_frame(frame: av.VideoFrame, landmarks: np.ndarray | None, settings: Be
     """영상 프레임(YUV)에 보정을 입힌다. 얼굴 주변만 RGB로 바꿔 효과를 넣고, 효과가 바꾼 화소만 YUV로 되돌려 쓴다.
 
     화면 전체를 RGB로 바꿨다 되돌리면 효과가 없어도 PSNR 47dB까지 떨어졌다 (실측) — 효과가 닿지 않은 화소는
-    얼굴 주변이라도 원래 YUV 값 그대로 둔다. 몸매·얼굴 작게(body)는 몸 전체에 닿아서 화면 전체를 바꾼다 (바뀐 화소만 쓰는 건 같다).
+    얼굴 주변이라도 원래 YUV 값 그대로 둔다. 체형·얼굴 작게(body)는 몸 전체에 닿아서 화면 전체를 바꾼다 (바뀐 화소만 쓰는 건 같다).
     """
     if frame.format.name != "yuv420p":
         frame = frame.reformat(format="yuv420p")
@@ -254,7 +256,7 @@ def regions(rgb: np.ndarray, landmarks: np.ndarray | None, settings: BeautySetti
     """켠 효과가 들어갈 자리를 원본 위에 반투명하게 칠한 그림 (효과마다 색), 변형은 움직임 화살표도.
 
     효과마다 영역을 한 번에 칠하고 한 번만 섞는다 (원이 겹쳐도 진해지지 않게). 끈 효과는 그리지 않는다 (13가지라 다 그리면 어지럽다).
-    몸매 효과를 켰고 body가 있으면 사람 층과 몸의 점을 먼저 그린다.
+    체형 효과를 켰고 body가 있으면 사람 층과 몸의 점을 먼저 그린다.
     """
     if body is not None and any(getattr(settings, name) > 0 for name in (*BODY_EFFECTS, "bg_blur")):
         out = overlay(rgb, body)
@@ -296,10 +298,13 @@ def _areas(image: np.ndarray, lm: np.ndarray, settings: BeautySettings) -> list[
     if settings.blemish:
         areas.append(("blemish", np.minimum(1.0, 3 * _blemish_spots(image, lm)), []))
     for kind, make in (("slim", slim_pulls), ("cheekbone", cheekbone_pulls), ("chin", chin_pulls),
-                       ("nose_slim", nose_pulls), ("nose_length", nose_length_pulls), ("smile", smile_pulls)):
+                       ("nose_length", nose_length_pulls), ("smile", smile_pulls)):
         pulls = make(lm, getattr(settings, kind))
         if pulls:
             areas.append((kind, circles(pulls), pulls))
+    squeeze = nose_squeeze(lm, settings.nose_slim)
+    if squeeze is not None:  # 움직이는 만큼 칠한다 (코끝은 그대로라 비어 보인다)
+        areas.append(("nose_slim", _squeeze_area(shape, squeeze), nose_pulls(lm, settings.nose_slim)))
     if settings.eyes:
         areas.append(("eyes", circles(eye_zooms(lm, settings.eyes)), []))
     if settings.face_small:
@@ -332,6 +337,39 @@ def _roi(image: np.ndarray, cx: float, cy: float, radius: float) -> tuple[int, i
     x0, y0 = max(0, int(cx - radius)), max(0, int(cy - radius))
     x1, y1 = min(w, int(cx + radius) + 1), min(h, int(cy + radius) + 1)
     return (x0, y0, x1, y1) if x0 < x1 and y0 < y1 else None
+
+
+def _squeeze_box(shape, squeeze) -> tuple[int, int, int, int] | None:
+    corners = squeeze.corners()
+    h, w = shape[:2]
+    x0, y0 = max(0, int(corners[:, 0].min())), max(0, int(corners[:, 1].min()))
+    x1, y1 = min(w, int(corners[:, 0].max()) + 2), min(h, int(corners[:, 1].max()) + 2)
+    return (x0, y0, x1, y1) if x0 < x1 and y0 < y1 else None
+
+
+def _squeeze(image: np.ndarray, squeeze) -> None:
+    """콧볼 축소 (core.beauty.squeeze_shift): 코끝은 그대로 두고 콧볼만 가운데 쪽으로. 제자리에서 바꾼다."""
+    box = None if squeeze is None else _squeeze_box(image.shape, squeeze)
+    if box is None:
+        return
+    x0, y0, x1, y1 = box
+    ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    dx, dy = squeeze_shift(squeeze, xs, ys)
+    # 결과의 (x, y)는 원본의 (x - 움직임)에서 가져온다 (_warp과 같은 방식)
+    map_x, map_y = (xs - dx).astype(np.float32), (ys - dy).astype(np.float32)
+    image[y0:y1, x0:x1] = cv2.remap(image, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+
+
+def _squeeze_area(shape, squeeze) -> np.ndarray:
+    """적용 범위 보기: 움직임 크기 (콧볼 바깥 = 1)."""
+    mask = np.zeros(shape[:2], np.float32)
+    box = _squeeze_box(shape, squeeze)
+    if box is not None and squeeze.move > 0:
+        x0, y0, x1, y1 = box
+        ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        dx, dy = squeeze_shift(squeeze, xs, ys)
+        mask[y0:y1, x0:x1] = np.hypot(dx, dy) / squeeze.move
+    return mask
 
 
 def _warp(image: np.ndarray, pulls: list[Pull]) -> None:
@@ -720,7 +758,7 @@ def _zoom(image: np.ndarray, zoom: Zoom) -> None:
 
 
 def body_frames(settings: BeautySettings) -> BodyFrames | None:
-    """몸매·얼굴 작게를 켰고 몸 모델이 있으면 프레임마다 사람을 분석하는 함수 (없으면 None — 그 효과만 빠진다)."""
+    """체형·얼굴 작게를 켰고 몸 모델이 있으면 프레임마다 사람을 분석하는 함수 (없으면 None — 그 효과만 빠진다)."""
     if not (needs_body(settings) and body_models_ready()):
         return None
     return BodyFrames(MemoryFill(make_fill(settings.fill)))  # 영상 내내 하나: 예전에 본 배경을 기억하고 앞 프레임과 섞는다

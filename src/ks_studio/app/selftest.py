@@ -1,7 +1,7 @@
 """`KS Studio.exe --selftest`: 이 PC에서 필요한 것이 다 도는지 확인하고 user/logs/selftest.txt에 적는다.
 
 다른 PC(Python·CUDA 없음)에 배포했을 때 GPU가 실제로 쓰이는지 한 번에 본다:
-글꼴 · Qt 영상 재생 · 영상 인코더(NVENC/CPU) · 얼굴 모델(onnxruntime CUDA) · 몸매 모델(rtmlib) · 배경 메꾸기(MI-GAN·LaMa)
+글꼴 · Qt 영상 재생 · 영상 인코더(NVENC/CPU) · 얼굴 모델(onnxruntime CUDA) · 체형 모델(rtmlib) · 배경 메꾸기(MI-GAN·LaMa)
 · 음성 인식(ctranslate2 CUDA).
 모델 파일이 아직 없으면 그 항목은 '모델 없음'으로 건너뛴다 (내려받지 않는다).
 """
@@ -121,7 +121,7 @@ def run() -> int:
 
     app = QApplication.instance() or QApplication([])  # noqa: F841 (글꼴·영상 재생에 필요)
     lines = [f"KS Studio {__version__} 자체 점검 · {'exe' if FROZEN else '소스'} · {platform.platform()}", f"앱 폴더: {APP_DIR}"]
-    for name, fn in (("글꼴", _fonts), ("영상 재생", _player), ("영상 인코더", _encoder), ("얼굴 모델", _faces), ("몸매 모델", _body),
+    for name, fn in (("글꼴", _fonts), ("영상 재생", _player), ("영상 인코더", _encoder), ("얼굴 모델", _faces), ("체형 모델", _body),
                      ("배경 메꾸기", _inpaint), ("음성 인식", _speech)):
         _check(name, fn, lines)
     out = USER_DIR / "logs" / "selftest.txt"

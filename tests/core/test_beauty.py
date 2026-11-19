@@ -5,7 +5,8 @@ import math
 import numpy as np
 
 from ks_studio.core.beauty import (
-    NOSE_PULL_MAX,
+    NOSE_SQUEEZE_MAX,
+    NOSE_TIP_KEEP,
     AiState,
     BeautySettings,
     cheek_ellipses,
@@ -20,7 +21,9 @@ from ks_studio.core.beauty import (
     frontal_weight,
     load_ai_state,
     nose_pulls,
+    nose_squeeze,
     save_ai_state,
+    squeeze_shift,
     size_weight,
     slim_pulls,
     smile_pulls,
@@ -83,8 +86,26 @@ def test_cheeks_follow_face_tilt():
 def test_nose_pulls_move_wings_toward_center():
     left, right = nose_pulls(fake_face(), 1.0)
     assert left.tx > left.cx and right.tx < right.cx  # 둘 다 가운데로
-    assert math.isclose(left.tx - left.cx, (500 - 425) * NOSE_PULL_MAX, rel_tol=0.05)
+    assert math.isclose(left.tx - left.cx, (500 - 420) * NOSE_SQUEEZE_MAX, rel_tol=0.05)  # 콧볼 바깥 x=420
     assert nose_pulls(fake_face(), 0.0) == []
+
+
+def test_nose_squeeze_keeps_center_moves_wings_and_fades_out():
+    squeeze = nose_squeeze(fake_face(), 1.0)  # 코 가운데 (500, 495), 콧볼 바깥까지 80px
+    assert nose_squeeze(fake_face(), 0.0) is None
+    xs = np.array([500.0, 500 - 0.9 * NOSE_TIP_KEEP * 80, 420, 580, 420 - 0.7 * 80 - 1, 420])
+    ys = np.array([495.0, 495, 495, 495, 495, 300])
+    dx, dy = squeeze_shift(squeeze, xs, ys)
+    assert dx[0] == 0 and dx[1] == 0  # 코 가운데 · 코끝 가장자리 안: 그대로
+    assert math.isclose(dx[2], 80 * NOSE_SQUEEZE_MAX, rel_tol=1e-6)  # 왼쪽 콧볼 바깥: 오른쪽으로 최대
+    assert math.isclose(dx[3], -80 * NOSE_SQUEEZE_MAX, rel_tol=1e-6)  # 오른쪽은 왼쪽으로
+    assert dx[4] == 0 and dx[5] == 0  # 볼 쪽 끝 바깥 · 눈 높이: 그대로
+    assert np.allclose(dy, 0)  # 정면 얼굴: 가로로만
+
+
+def test_nose_squeeze_follows_head_tilt():
+    tilted = nose_squeeze(fake_face(angle=0.3), 1.0)
+    assert math.isclose(math.atan2(tilted.uy, tilted.ux), 0.3, abs_tol=1e-6)
 
 
 def test_smoothing_reduces_jitter_and_fills_short_gaps():

@@ -1,0 +1,447 @@
+/* 맥 스타일 테마 틀. `@이름`은 ui/theme/__init__.py의 TOKENS 값으로 채워진다 (다크 · 라이트).
+   아이콘은 url(theme:icons/…) — QDir 검색 경로 "theme" = 이 폴더. */
+
+QWidget {
+    background: @bg;
+    color: @text;
+    font-family: "Pretendard", "Malgun Gothic";  /* app/fonts.py가 등록 */
+    font-size: 10pt;
+    selection-background-color: @accent;
+    selection-color: #ffffff;
+}
+
+/* ── 상단 막대 (맥의 제목줄 + 도구 막대) ── */
+#topBar {
+    background: @bar;
+    border-bottom: 1px solid @bar_line;
+}
+#topBar QWidget { background: transparent; }
+#appTitle {
+    font-size: 11pt;
+    font-weight: 600;
+    color: @text_strong;
+}
+#topBar QPushButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: @text;
+}
+#topBar QPushButton:hover { background: @hover; }
+#topBar QPushButton:pressed { background: @press; }
+#topBar QPushButton::menu-indicator {
+    image: url(theme:icons/down-@icons.svg);
+    subcontrol-position: right center;
+    right: 6px;
+}
+
+/* 단계 고르기 = 세그먼트 컨트롤 (상단 가운데) */
+#stageSegment {
+    background: @seg_bg;
+    border: 1px solid @line;
+    border-radius: 8px;
+}
+#stageSegment QPushButton#stageButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 18px;
+    color: @seg_text;
+    min-width: 54px;
+}
+#stageSegment QPushButton#stageButton:hover { color: @text_strong; }
+#stageSegment QPushButton#stageButton:checked {
+    background: @seg_on;
+    color: @text_strong;
+    font-weight: 600;
+}
+
+/* ── 버튼 ── */
+QPushButton {
+    background: @control;
+    border: 1px solid @control_border;
+    border-top-color: @control_top;
+    border-radius: 6px;
+    padding: 5px 14px;
+    color: @text;
+}
+QPushButton:hover { background: @control_hover; }
+QPushButton:pressed { background: @control_down; }
+QPushButton:checked {
+    background: @accent;
+    border: 1px solid @accent;
+    border-top-color: @accent_top;
+    color: #ffffff;
+}
+QPushButton:disabled {
+    background: @control_off;
+    border: 1px solid @control_off;
+    color: @faint;
+}
+QPushButton::menu-indicator {
+    image: url(theme:icons/down-@icons.svg);
+    subcontrol-position: right center;
+    right: 6px;
+}
+
+QToolButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 9px;
+    color: @text;
+}
+QToolButton:hover { background: @hover; }
+QToolButton:pressed { background: @press; }
+QToolButton:disabled { color: @faint; }
+QToolButton:checked {
+    background: @accent_soft;
+    color: @accent_text;
+}
+QToolButton[popupMode="1"] { padding-right: 18px; }
+QToolButton::menu-button {
+    border: none;
+    border-left: 1px solid @line;
+    width: 14px;
+}
+QToolButton::menu-arrow, QToolButton::menu-indicator {
+    image: url(theme:icons/down-@icons.svg);
+}
+
+#toolbarSeparator { color: @line; }
+
+#hint {
+    color: @muted;
+    font-size: 9pt;
+}
+
+#deviceStatus { color: @muted; }
+#deviceStatus[warning="true"] { color: @warn; }
+#syncStatus[warning="true"] { color: @yellow; }
+
+/* 녹화 버튼: 시스템 빨강 */
+#recordButton {
+    background: @red;
+    border: none;
+    border-radius: 10px;
+    font-size: 12pt;
+    font-weight: 600;
+    padding: 12px;
+    color: #ffffff;
+}
+#recordButton:hover { background: @red_hover; }
+#recordButton[recording="true"] { background: @control_down; color: @text; }
+#recordButton:disabled { background: @control_off; color: @faint; }
+
+/* ── 입력 칸 ── */
+QLineEdit, QSpinBox, QDoubleSpinBox, QTimeEdit, QPlainTextEdit, QTextEdit {
+    background: @field;
+    border: 1px solid @line;
+    border-radius: 6px;
+    padding: 3px 6px 3px 9px;
+    color: @text;
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
+    border: 1px solid @accent;
+}
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QTimeEdit:disabled { color: @faint; }
+
+QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 16px;
+    border: none;
+    border-top-right-radius: 6px;
+    background: transparent;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 16px;
+    border: none;
+    border-bottom-right-radius: 6px;
+    background: transparent;
+}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QTimeEdit::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover, QTimeEdit::down-button:hover { background: @hover; }
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow {
+    image: url(theme:icons/up-@icons.svg);
+    width: 8px;
+    height: 6px;
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow {
+    image: url(theme:icons/down-@icons.svg);
+    width: 8px;
+    height: 6px;
+}
+
+/* 펼침 목록: 맥의 팝업 버튼 (오른쪽 파란 ⌃⌄ 칸) */
+QComboBox {
+    background: @control;
+    border: 1px solid @control_border;
+    border-top-color: @control_top;
+    border-radius: 6px;
+    padding: 4px 28px 4px 10px;
+    color: @text;
+}
+QComboBox:hover { background: @control_hover; }
+QComboBox:disabled { color: @faint; background: @control_off; border: 1px solid @control_off; }
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 18px;
+    height: 18px;
+    right: 4px;
+    border: none;
+    border-radius: 5px;
+    background: @accent;
+}
+QComboBox::drop-down:disabled { background: @faint; }
+QComboBox::down-arrow {
+    image: url(theme:icons/updown.svg);
+    width: 10px;
+    height: 14px;
+}
+QComboBox QAbstractItemView {
+    background: @menu;
+    border: 1px solid @menu_line;
+    padding: 4px;
+    outline: none;
+    selection-background-color: @accent;
+    selection-color: #ffffff;
+}
+
+/* 체크 상자 · 라디오 */
+QCheckBox, QRadioButton { background: transparent; spacing: 7px; }
+QCheckBox::indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1px solid @check_border;
+    background: @check_bg;
+}
+QCheckBox::indicator:hover { border: 1px solid @muted; }
+QCheckBox::indicator:checked {
+    background: @accent;
+    border: 1px solid @accent;
+    image: url(theme:icons/check.svg);
+}
+QCheckBox::indicator:disabled { background: @control_off; border: 1px solid @line; }
+QCheckBox::indicator:checked:disabled { background: @faint; border: 1px solid @faint; }
+QRadioButton::indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 8px;
+    border: 1px solid @check_border;
+    background: @check_bg;
+}
+QRadioButton::indicator:checked {
+    border: 4px solid @accent;
+    background: #ffffff;
+}
+
+/* 슬라이더: 가는 홈 + 강조색 채움 + 둥근 손잡이 */
+QSlider { background: transparent; }
+QSlider::groove:horizontal {
+    height: 4px;
+    border-radius: 2px;
+    background: @groove;
+}
+QSlider::sub-page:horizontal {
+    height: 4px;
+    border-radius: 2px;
+    background: @accent;
+}
+QSlider::handle:horizontal {  /* 테두리 포함 10px: 홈(4px) 가운데에 오게 위아래 -3px */
+    width: 8px;
+    height: 8px;
+    margin: -3px 0;
+    border-radius: 5px;
+    border: 1px solid @knob_border;
+    background: @knob;
+}
+QSlider::sub-page:horizontal:disabled { background: @groove; }
+QSlider::groove:vertical {
+    width: 4px;
+    border-radius: 2px;
+    background: @groove;
+}
+QSlider::add-page:vertical {
+    width: 4px;
+    border-radius: 2px;
+    background: @accent;
+}
+QSlider::handle:vertical {
+    width: 8px;
+    height: 8px;
+    margin: 0 -3px;
+    border-radius: 5px;
+    border: 1px solid @knob_border;
+    background: @knob;
+}
+
+/* ── 묶음 · 탭 ── */
+QGroupBox {
+    background: @group;
+    border: 1px solid @group_line;
+    border-radius: 10px;
+    margin-top: 22px;
+    padding: 10px 8px 8px 8px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 4px;
+    padding: 0 2px;
+    color: @muted;
+    font-weight: 600;
+    background: transparent;
+}
+QGroupBox QWidget { background: transparent; }
+QGroupBox QLineEdit, QGroupBox QSpinBox, QGroupBox QDoubleSpinBox, QGroupBox QTimeEdit { background: @field; }
+QGroupBox QPushButton, QGroupBox QComboBox { background: @control; }
+QGroupBox QPushButton:checked { background: @accent; }
+QGroupBox QPushButton:disabled, QGroupBox QComboBox:disabled { background: @control_off; }
+
+QTabWidget::pane { border: none; }
+QTabWidget::tab-bar { alignment: left; }
+/* 탭 = 작은 세그먼트 컨트롤 */
+QTabBar { background: transparent; }
+QTabBar::tab {
+    background: @seg_bg;
+    color: @seg_text;
+    padding: 4px 14px;
+    margin: 0;
+    border-top: 1px solid @line;
+    border-bottom: 1px solid @line;
+}
+QTabBar::tab:first {
+    border-left: 1px solid @line;
+    border-top-left-radius: 7px;
+    border-bottom-left-radius: 7px;
+}
+QTabBar::tab:last {
+    border-right: 1px solid @line;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+}
+QTabBar::tab:selected {
+    background: @seg_on;
+    color: @text_strong;
+    border-radius: 6px;
+}
+QTabBar::tab:hover:!selected { color: @text_strong; }
+
+/* ── 목록 · 표 (둥근 선택) ── */
+QListWidget, QListView, QTreeView, QTableWidget, QTableView {
+    background: @field;
+    border: 1px solid @line_soft;
+    border-radius: 8px;
+    outline: none;
+}
+QListWidget::item, QListView::item { border-radius: 6px; }
+QListWidget::item:hover, QListView::item:hover { background: @hover; }
+QListWidget::item:selected, QListView::item:selected {
+    background: @select;
+    border: none;
+    color: #ffffff;
+}
+QTableWidget, QTableView { gridline-color: @line_soft; }
+QHeaderView::section {
+    background: @field;
+    color: @muted;
+    border: none;
+    border-bottom: 1px solid @line;
+    padding: 4px 6px;
+    font-weight: 600;
+}
+
+/* 영상 목록 한 줄 (이름 · 날짜·길이 · 메모) */
+#sourceName { font-weight: 600; background: transparent; }
+#sourceMeta { color: @muted; background: transparent; }
+
+/* ── 스크롤 막대: 가는 둥근 손잡이만 ── */
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:vertical {
+    background: @scroll;
+    border-radius: 3px;
+    min-height: 30px;
+    margin: 0 2px;
+}
+QScrollBar::handle:horizontal {
+    background: @scroll;
+    border-radius: 3px;
+    min-width: 30px;
+    margin: 2px 0;
+}
+QScrollBar::handle:hover { background: @scroll_hover; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QScrollArea { border: none; }
+
+/* ── 나눔 막대: 가는 선 ── */
+QSplitter::handle { background: @bar_line; }
+QSplitter::handle:horizontal { width: 1px; }
+QSplitter::handle:vertical { height: 1px; }
+QSplitter::handle:hover { background: @accent; }
+
+/* ── 메뉴 (둥근 모서리: ui/theme의 _RoundPopups가 바탕을 투명하게) · 도움말 ── */
+QMenu {
+    background: @menu;
+    border: 1px solid @menu_line;
+    border-radius: 8px;
+    padding: 5px;
+}
+QMenu::item {
+    padding: 4px 22px 4px 12px;
+    border-radius: 5px;
+    background: transparent;
+    color: @text;
+}
+QMenu::item:selected { background: @accent; color: #ffffff; }
+QMenu::item:disabled { color: @faint; }
+QMenu::separator { height: 1px; background: @menu_line; margin: 4px 8px; }
+QMenu::right-arrow { image: url(theme:icons/right-@icons.svg); width: 8px; height: 8px; right: 8px; }
+QMenu::indicator { width: 14px; height: 14px; left: 4px; }
+QMenu::indicator:checked { image: url(theme:icons/check.svg); background: @accent; border-radius: 4px; }
+
+QToolTip {
+    background: @menu;
+    color: @text;
+    border: 1px solid @menu_line;
+    padding: 4px 8px;
+}
+
+/* ── 상태 표시줄 ── */
+QStatusBar {
+    background: @bar;
+    border-top: 1px solid @bar_line;
+    color: @muted;
+}
+QStatusBar::item { border: none; }
+#statusMessage, #statusIndicator {
+    color: @muted;
+    padding: 0 8px;
+    font-size: 9pt;
+    background: transparent;
+}
+#statusMessage[level="warning"], #statusIndicator[level="warning"] { color: @yellow; }
+#statusMessage[level="error"], #statusIndicator[level="error"],
+#statusMessage[level="live"], #statusIndicator[level="live"] {
+    color: @red;
+    font-weight: 600;
+}
+
+QProgressBar {
+    background: @groove;
+    border: none;
+    border-radius: 5px;
+    text-align: center;
+    color: @text;
+    font-size: 8pt;
+    min-height: 14px;
+    max-height: 16px;
+}
+QProgressBar::chunk { background: @accent; border-radius: 5px; }

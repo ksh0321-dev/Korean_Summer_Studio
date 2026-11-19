@@ -1,4 +1,4 @@
-"""사람 층만 변형하고 배경은 그대로 — 몸매(허리·어깨·다리)와 얼굴 작게.
+"""사람 층만 변형하고 배경은 그대로 — 체형(허리·어깨·다리)와 얼굴 작게.
 
 예전 '얼굴 작게'는 얼굴 점 106개로 만든 윤곽만 줄였는데, 그 윤곽이 실제 얼굴 경계보다 안쪽이라 원래 경계가 남아
 이중 윤곽이 보였다 (사용 불가). 이제는:
@@ -396,7 +396,7 @@ def _head_disp(xs, ys, landmarks, strength, parts) -> tuple[np.ndarray, np.ndarr
 
 
 def overlay(image: np.ndarray, body: BodyInfo) -> np.ndarray:
-    """적용 범위 그림 (몸매): 사람 층을 칠하고 몸의 점을 잇는다."""
+    """적용 범위 그림 (체형): 사람 층을 칠하고 몸의 점을 잇는다."""
     out = image.copy()
     h, w = out.shape[:2]
     alpha = person_alpha(body.parts, w, h)[..., None]

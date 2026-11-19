@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -21,6 +22,7 @@ from ks_studio.core.settings import PREVIEW_QUALITIES, AppSettings
 from ks_studio.core.workspace import Workspace
 from ks_studio.services.accel import open_folder
 from ks_studio.services.deliver import PRESETS
+from ks_studio.ui.theme import MODES
 
 
 def _hint(text: str) -> QLabel:
@@ -128,8 +130,11 @@ class StorageTab(QWidget):
 
 
 class DefaultsTab(QWidget):
+    imported = Signal(object)  # 이전 버전에서 가져온 AppSettings
+
     def __init__(self, settings: AppSettings, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._settings = settings
         self.caption_combo = QComboBox()
         self.caption_combo.addItem("기본 모양", "")
         for name in list_presets(CAPTION_STYLES_DIR):
@@ -140,12 +145,22 @@ class DefaultsTab(QWidget):
         for key, (label, _values) in PRESETS.items():
             self.export_combo.addItem(label, key)
         self.export_combo.setCurrentIndex(max(0, self.export_combo.findData(settings.default_export_preset)))
+        self.theme_combo = QComboBox()
+        for key, label in MODES.items():
+            self.theme_combo.addItem(label, key)
+        self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(settings.theme)))
         self.update_check = QCheckBox("켤 때 새 버전이 있는지 확인 (GitHub)")
         self.update_check.setChecked(settings.check_updates)
         form = QFormLayout()
+        form.addRow("화면 테마", self.theme_combo)
         form.addRow("새 프로젝트 자막 모양", self.caption_combo)
         form.addRow("내보내기 프리셋", self.export_combo)
         form.addRow("", self.update_check)
+        self.import_button = QPushButton("이전 버전에서 가져오기…")
+        self.import_button.setToolTip("새 버전을 다른 폴더에 받았을 때: 이전 버전 폴더를 고르면 설정 · 프리셋 · 자막 모양 · 용어집 · AI 모델을\n"
+                                      "가져오고, 이전 프로젝트를 그 자리에서 이어서 엽니다 (이전 폴더는 그대로 둡니다)")
+        self.import_button.clicked.connect(self._import_old)
+        form.addRow("새 버전으로 바꿨을 때", self.import_button)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(_hint(
@@ -153,9 +168,17 @@ class DefaultsTab(QWidget):
         ))
         layout.addStretch(1)
 
+    def _import_old(self) -> None:
+        from ks_studio.ui.settings.import_dialog import import_old_version
+
+        settings = import_old_version(self, self._settings)
+        if settings is not None:
+            self.imported.emit(settings)
+
     def apply(self, settings: AppSettings) -> dict:
         return {
             "default_caption_style": self.caption_combo.currentData(),
             "default_export_preset": self.export_combo.currentData(),
             "check_updates": self.update_check.isChecked(),
+            "theme": self.theme_combo.currentData(),
         }

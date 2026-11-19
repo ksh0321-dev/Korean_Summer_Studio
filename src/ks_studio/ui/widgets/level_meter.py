@@ -7,6 +7,8 @@ from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QLinearGradient, QPainter
 from PySide6.QtWidgets import QWidget
 
+from ks_studio.ui.theme import color as tc
+
 FLOOR_DB = -60.0
 SILENCE_DB = -55.0
 CLIP_PEAK = 0.99
@@ -36,7 +38,7 @@ class LevelMeter(QWidget):
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         bar = QRectF(self.rect()).adjusted(18, 30, -18, -30)
-        painter.fillRect(bar, QColor("#111114"))
+        painter.fillRect(bar, tc("meter_bg"))
 
         ratio = min(1.0, max(0.0, (self._db - FLOOR_DB) / -FLOOR_DB))
         gradient = QLinearGradient(bar.bottomLeft(), bar.topLeft())
@@ -50,10 +52,10 @@ class LevelMeter(QWidget):
 
         clipping = time.monotonic() < self._clip_until
         clip_box = QRectF(bar.left(), 4, bar.width(), 20)
-        painter.fillRect(clip_box, QColor("#e74c3c" if clipping else "#2a2a31"))
-        painter.setPen(QColor("#ffffff" if clipping else "#6f6f78"))
+        painter.fillRect(clip_box, QColor("#e74c3c") if clipping else tc("control"))
+        painter.setPen(QColor("#ffffff") if clipping else tc("faint"))
         painter.drawText(clip_box, Qt.AlignmentFlag.AlignCenter, "CLIP")
 
-        painter.setPen(QColor("#9a9aa3"))
+        painter.setPen(tc("muted"))
         label = "무음" if self._db <= SILENCE_DB else f"{self._db:.0f} dB"
         painter.drawText(QRectF(0, bar.bottom() + 6, self.width(), 20), Qt.AlignmentFlag.AlignCenter, label)

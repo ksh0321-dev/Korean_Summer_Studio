@@ -7,7 +7,6 @@
 from dataclasses import replace
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -36,6 +35,7 @@ from ks_studio.ui.settings.general_tabs import DefaultsTab, PerformanceTab, Stor
 from ks_studio.ui.settings.shortcuts import ShortcutTab
 from ks_studio.ui.widgets.level_meter import LevelMeter
 from ks_studio.ui.widgets.video_view import VideoView
+from ks_studio.ui.theme import color as tc
 
 
 def _fill(combo: QComboBox, refs: list[DeviceRef], selected: DeviceRef | None) -> None:
@@ -47,7 +47,7 @@ def _fill(combo: QComboBox, refs: list[DeviceRef], selected: DeviceRef | None) -
     index = match_device(refs, selected) if selected is not None else None
     if selected is not None and index is None:
         combo.insertItem(0, f"⚠ 연결 안 됨 — {selected.name}", selected)
-        combo.setItemData(0, QColor("#ff6b6b"), Qt.ItemDataRole.ForegroundRole)
+        combo.setItemData(0, tc("red"), Qt.ItemDataRole.ForegroundRole)
         index = 0
     combo.setCurrentIndex(-1 if index is None else index)
     combo.blockSignals(False)
@@ -118,6 +118,8 @@ class SettingsDialog(QDialog):
             tabs.addTab(self.shortcut_tab, "단축키 (컷편집)")
         self.performance_tab = PerformanceTab(settings)
         self.defaults_tab = DefaultsTab(settings)
+        self.imported: AppSettings | None = None  # 이전 버전에서 가져왔으면 그 설정 (이 창에서 고친 것 대신 쓴다)
+        self.defaults_tab.imported.connect(self._on_imported)
         tabs.addTab(self.performance_tab, "성능")
         tabs.addTab(StorageTab(workspace), "저장 공간")
         tabs.addTab(self.defaults_tab, "기본값")
@@ -140,6 +142,10 @@ class SettingsDialog(QDialog):
             **self.performance_tab.apply(self._settings),
             **self.defaults_tab.apply(self._settings),
         )
+
+    def _on_imported(self, settings: AppSettings) -> None:
+        self.imported = settings
+        QDialog.accept(self)  # 단축키 겹침 확인은 건너뛴다 (이 창의 단축키는 쓰지 않으므로)
 
     def accept(self) -> None:
         if self.shortcut_tab is not None and self.shortcut_tab.problems():

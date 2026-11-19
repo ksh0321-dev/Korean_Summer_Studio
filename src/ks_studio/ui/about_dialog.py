@@ -14,8 +14,8 @@ from ks_studio.services.updates import REPO_URL, check_for_update
 MODELS = (  # (모델, 쓰는 곳)
     ("InsightFace buffalo_l", "얼굴 찾기 · 사람 알아보기"),
     ("Whisper large-v3 (faster-whisper / mlx-whisper)", "자동 자막"),
-    ("MediaPipe Selfie Multiclass", "사람 분리 (몸매 · 얼굴 작게 · 배경 흐림)"),
-    ("RTMPose (rtmlib)", "몸의 점 (몸매)"),
+    ("MediaPipe Selfie Multiclass", "사람 분리 (체형 · 얼굴 작게 · 배경 흐림)"),
+    ("RTMPose (rtmlib)", "몸의 점 (체형)"),
     ("MI-GAN · LaMa", "드러난 배경 메꾸기"),
 )
 

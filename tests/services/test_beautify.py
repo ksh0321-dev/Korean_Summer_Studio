@@ -52,6 +52,32 @@ def test_nose_slim_moves_wing_edge_toward_center():
     assert (out[0, 400:425] == 0).all()  # 반지름 밖(맨 위 줄)은 그대로
 
 
+def _dark_columns(row: np.ndarray) -> list[float]:
+    """한 줄에서 검은 세로줄들의 가운데 x (어두운 정도로 가중)."""
+    darkness = np.clip(GRAY - row.astype(float), 0, None)
+    labels, start, out = darkness > 30, None, []
+    for x, on in enumerate(np.append(labels, False)):
+        if on and start is None:
+            start = x
+        elif not on and start is not None:
+            xs = np.arange(start - 2, x + 2)
+            out.append(float((xs * darkness[xs]).sum() / darkness[xs].sum()))
+            start = None
+    return out
+
+
+def test_nose_slim_keeps_the_nose_tip_size():
+    """콧볼만 좁히고 코끝·콧기둥(코 가운데)의 폭은 그대로 (전에는 가운데까지 같이 눌려 작아졌다)."""
+    lm = fake_face()  # 코 가운데 x=500, 콧볼 바깥 x=420 / 580
+    image = canvas()
+    for x in (485, 515):  # 코끝 양쪽 가장자리 (가운데에서 ±15px)
+        image[440:530, x - 1 : x + 2] = 0
+    out = apply(image, lm, BeautySettings(nose_slim=1.0))
+    for y in (470, 495, 515):  # 코끝 ~ 콧구멍 아래 높이
+        left, right = _dark_columns(out[y, 440:560, 0])
+        assert right - left == pytest.approx(30, abs=1.0), y
+
+
 def test_turned_or_tiny_face_is_left_alone():
     turned = fake_face()
     turned[86, 0] += 0.5 * 400
@@ -348,12 +374,14 @@ def test_nasolabial_keeps_fine_texture():
     assert patch_after.std() > 0.6 * patch_before.std()
 
 
-def test_nose_slim_full_strength_reaches_half_way():
-    from ks_studio.core.beauty import NOSE_CENTER, NOSE_WINGS, nose_pulls
+def test_nose_slim_full_strength_moves_wing_by_squeeze_max():
+    from ks_studio.core.beauty import NOSE_SQUEEZE_MAX
 
     lm = fake_face()
-    pulls = nose_pulls(lm, 1.0)
-    center = lm[list(NOSE_CENTER)].mean(axis=0)
-    wing = (lm[NOSE_WINGS[0][0]] + lm[NOSE_WINGS[0][1]]) / 2
-    moved = np.hypot(pulls[0].tx - pulls[0].cx, pulls[0].ty - pulls[0].cy)
-    assert moved == pytest.approx(0.5 * np.linalg.norm(center - wing), rel=1e-6)  # 100% = 콧볼이 가운데까지 거리의 절반
+    image = canvas()
+    image[480:500, 418:420] = 0  # 왼쪽 콧볼 바깥 (x=420) 바로 왼쪽의 짧은 세로 줄
+    out = apply(image, lm, BeautySettings(nose_slim=1.0))
+    (left,) = _dark_columns(out[490, 380:470, 0])
+    moved = left + 380 - 418.5
+    # 100% = 콧볼 바깥이 (가운데~콧볼) 거리 × 최대치 쪽으로. 결과 화소가 원본 어디서 오는지로 변형해서(역방향) 실제로는 조금 덜 간다
+    assert 0.6 * 80 * NOSE_SQUEEZE_MAX < moved <= 80 * NOSE_SQUEEZE_MAX + 1

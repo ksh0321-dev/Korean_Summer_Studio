@@ -41,6 +41,8 @@ def _font(px: float, name: str = "", bold: bool = True, italic: bool = False) ->
     font.setPixelSize(max(1, round(px)))
     font.setBold(bold)
     font.setItalic(italic)
+    # 힌팅 없이: 화면 글꼴 엔진(DirectWrite · FreeType)과 상관없이 같은 자막이 구워진다 (DirectWrite에서는 전과 화소까지 같음)
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     return font
 
 

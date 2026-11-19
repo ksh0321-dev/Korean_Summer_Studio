@@ -1,10 +1,10 @@
 # KS Studio
 
 한국어 교육 크리에이터 **Korean Summer** 채널을 위해 만든 Windows용 영상 제작 앱입니다 (macOS는 [실험적 지원](#설치--macos-apple-silicon-실험적)).
-녹화부터 컷편집, 자막, AI 얼굴·몸매 보정, 쇼츠·릴스용 내보내기까지 한 프로그램에서 합니다.
+녹화부터 컷편집, 자막, AI 얼굴·체형 보정, 쇼츠·릴스용 내보내기까지 한 프로그램에서 합니다.
 단계마다 따로 쓸 수 있습니다 (휴대폰으로 찍은 영상을 가져와 편집만 해도 됩니다).
 
-- 지금 버전: **0.3.1** — 바뀐 점은 [패치노트](docs/CHANGELOG.md), 개발 과정은 [개발일지](docs/devlog/)
+- 지금 버전: **0.4.0** — 바뀐 점은 [패치노트](docs/CHANGELOG.md), 개발 과정은 [개발일지](docs/devlog/)
 - Python 3.12 · PySide6(Qt) · PyAV(FFmpeg) · ONNX Runtime(GPU)
 
 ## 무엇을 하나
@@ -15,8 +15,10 @@
 | **컷편집** | 여러 줄 타임라인, 자르기·분할·디졸브·화면 속 화면·마커, 말 없는 구간 한 번에 자르기, 단축키 설정 |
 | **자막** (컷편집 안) | 음성으로 자막 자동 생성 — **한국어 + 영어 두 줄**, 단어 시간으로 자동 줄 나누기, 타임라인에서 끌어 옮기기·나누기·합치기, 찾아 바꾸기, 용어집, 모양(글꼴·색·배경 상자·위치·숏폼 안전 영역), SRT |
 | **색 보정** | 원본 영상마다 노출·대비·밝은/어두운 부분·흰색·검정, 색온도·색조·생동감·채도, 바랜 느낌, 색상별(HSL 8색), LUT(.cube)·강도. 원본과 나란히·반반으로 비교, 자동 맞춤, 기본 제공 모양·프리셋, 모든 영상에 같게. 원본은 그대로 두고 미리보기·내보내기에 입힌다 |
-| **AI 보정** | 얼굴 보정(피부·얼굴형·메이크업 20가지 남짓, 립 색·광택), 얼굴 작게·몸매 보정 [Beta], 사람이 비켜난 배경 메꾸기, **다른 사람 얼굴 흐리기**(주인공·등록한 사람 제외). 샘플 컷 확인 → 1분 미리보기 → 보정본 |
+| **AI 보정** | 얼굴 보정(피부·얼굴형·메이크업 20가지 남짓, 립 색·광택), 얼굴 작게·체형 보정 [Beta], 사람이 비켜난 배경 메꾸기, **다른 사람 얼굴 흐리기**(주인공·등록한 사람 제외). 샘플 컷 확인 → 1분 미리보기 → 보정본 |
 | **내보내기** | 비율(9:16·4:5·1:1·16:9)·해상도·H.264/H.265, 자막 굽기, 저해상도 미리보기 |
+
+화면은 맥 스타일입니다. 다크·라이트 중에 고르거나 시스템 설정을 따르게 할 수 있습니다 (⚙ 설정 › 기본값 › 화면 테마).
 
 ## 필요한 PC
 
@@ -33,6 +35,10 @@ NVIDIA 그래픽 카드는 **드라이버만** 최신이면 됩니다. CUDA·cuD
 
 `KS_Studio-<버전>.zip`을 풀고 `KS Studio.exe`를 실행하면 끝입니다. Python이 없어도 됩니다.
 AI 모델은 앱 안 **AI 보정 → 위쪽 '모델' 버튼**에서 받습니다. 자세한 것은 폴더 안 `사용법.txt`.
+
+**새 버전으로 바꿀 때:** 새 버전을 다른 폴더에 풀고 켠 뒤 **⚙ 설정 › 기본값 › 이전 버전에서 가져오기…**에서 예전 폴더를 고릅니다.
+설정·프리셋·자막 모양·용어집과 (고르면) AI 모델을 복사하고, 예전 프로젝트는 있던 자리에서 이어서 엽니다. 예전 폴더는 그대로 둡니다.
+예전 폴더 안에 프로젝트가 있으면, 예전 폴더를 지우기 전에 **프로젝트 › 프로젝트 복제…**로 다른 곳에 옮겨 두세요.
 
 ## 설치 — 소스 코드로 (배포판을 받지 못했다면)
 
@@ -69,7 +75,7 @@ python -m ks_studio
 
 창이 뜨면 기본 기능은 준비된 것입니다. AI 보정·음성 자막이 필요 없으면 여기서 끝입니다.
 
-### 4. AI 기능 설치 (AI 보정 · 음성 자막 · 몸매 보정)
+### 4. AI 기능 설치 (AI 보정 · 음성 자막 · 체형 보정)
 
 ```bat
 pip install -e ".[ai]"
@@ -95,7 +101,7 @@ python -c "import onnxruntime as o; o.preload_dlls(); print(o.get_available_prov
 python -m ks_studio --selftest
 ```
 
-`user\logs\selftest.txt`에 글꼴·영상 재생·인코더·얼굴 모델·몸매 모델·배경 메꾸기·음성 인식이 각각 OK인지 적힙니다.
+`user\logs\selftest.txt`에 글꼴·영상 재생·인코더·얼굴 모델·체형 모델·배경 메꾸기·음성 인식이 각각 OK인지 적힙니다.
 
 ### 6. AI 모델 받기
 
@@ -104,7 +110,7 @@ python -m ks_studio --selftest
 | 모델 | 크기 | 쓰는 곳 | 출처 |
 |---|---|---|---|
 | 얼굴 | 약 290MB | AI 보정 전체 · 얼굴 흐리기 | [InsightFace](https://github.com/deepinsight/insightface) buffalo_l |
-| 몸매 | 약 70MB | 몸매 보정 · 얼굴 작게 | [RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose) (Apache-2.0) · [MediaPipe selfie multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (Apache-2.0) |
+| 체형 | 약 70MB | 체형 보정 · 얼굴 작게 | [RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose) (Apache-2.0) · [MediaPipe selfie multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (Apache-2.0) |
 | MI-GAN | 28MB | 배경 메꾸기 (기본) | [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN) (MIT) |
 | LaMa | 208MB | 배경 메꾸기 (무늬까지) | [LaMa](https://github.com/advimman/lama) (Apache-2.0) |
 | 자막 | 약 3.1GB | 음성으로 자막 만들기 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) large-v3 (MIT) |
@@ -192,7 +198,7 @@ python -m ks_studio
 
 창이 뜨면 기본 기능은 준비된 것입니다. 창을 닫고 계속합니다.
 
-**② AI 기능 (AI 보정 · 음성 자막 · 몸매 보정)**
+**② AI 기능 (AI 보정 · 음성 자막 · 체형 보정)**
 
 ```bash
 pip install -e ".[ai]"
@@ -201,7 +207,7 @@ pip install opencv-python
 ```
 
 - 첫 줄은 맥용으로 **onnxruntime 기본판(Core ML 포함)** 과 **mlx-whisper**를 깝니다 (NVIDIA 패키지는 빠집니다).
-- 둘째·셋째 줄이 필요한 이유: 몸매 패키지(rtmlib)가 opencv-contrib를 같이 깔아 opencv와 겹칩니다. 둘 다 지우고 opencv만 다시 깝니다.
+- 둘째·셋째 줄이 필요한 이유: 체형 패키지(rtmlib)가 opencv-contrib를 같이 깔아 opencv와 겹칩니다. 둘 다 지우고 opencv만 다시 깝니다.
 - 중간에 `dependency resolver ... requires ...` 같은 글이 나와도 5단계 확인만 통과하면 괜찮습니다.
 
 ### 5. 잘 깔렸는지 확인
@@ -223,7 +229,7 @@ python -m ks_studio --selftest
 cat user/logs/selftest.txt
 ```
 
-글꼴 · 영상 재생 · 영상 인코더 · 얼굴 모델 · 몸매 모델 · 배경 메꾸기 · 음성 인식이 줄마다 `OK` 또는 `FAIL`로 나옵니다.
+글꼴 · 영상 재생 · 영상 인코더 · 얼굴 모델 · 체형 모델 · 배경 메꾸기 · 음성 인식이 줄마다 `OK` 또는 `FAIL`로 나옵니다.
 모델을 아직 안 받았으면 '모델 없음'으로 나오는 게 정상입니다 (6단계에서 받습니다).
 `음성 인식: mlx-whisper (Apple Silicon GPU)`, `영상 인코더: hevc_videotoolbox`가 보이면 맥 가속까지 된 것입니다.
 
@@ -302,3 +308,4 @@ models/          AI 모델 — 앱에서 내려받음, 저장소에 올리지 �
 ```
 
 모든 경로가 앱 폴더 기준이라 폴더째 옮겨도 됩니다. 다른 PC로 옮길 때는 `user\`(와 받아 둔 `models\`)만 같이 옮기면 됩니다.
+앱 폴더 안에 프로젝트를 만들었다면 그 프로젝트 폴더도 같이 옮겨야 합니다. 새 버전 exe로 바꿀 때는 ⚙ 설정 › 기본값 › **이전 버전에서 가져오기…**가 이 일을 대신합니다.

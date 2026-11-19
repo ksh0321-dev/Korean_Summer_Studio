@@ -6,17 +6,17 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QIcon
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QStyle
 
-from ks_studio.app.fonts import family, register_fonts
+from ks_studio.app.fonts import register_fonts, smooth_text, ui_font
 from ks_studio import __version__
 from ks_studio.app.paths import DEFAULT_WORKSPACE, FROZEN, SETTINGS_PATH, USER_DIR, migrate_user_files
 from ks_studio.core.settings import AppSettings
 from ks_studio.services.devices import DeviceMonitor
 from ks_studio.ui.main_window import MainWindow
+from ks_studio.ui.theme import ThemeManager
 
-THEME_PATH = Path(__file__).resolve().parent.parent / "ui" / "theme" / "dark.qss"
 ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "icon.png"
 WINDOW_FILL = 0.85  # 처음 창 크기 = 모니터 작업 영역의 85%
 
@@ -49,15 +49,17 @@ def main() -> int:
         from ks_studio.app.selftest import run
 
         return run()
+    smooth_text()  # Windows: 글자를 맥처럼 회색 안티에일리어싱으로 (ClearType 색 번짐 없이)
     app = QApplication(sys.argv)
     app.setApplicationName("KS Studio")
     app.setWindowIcon(QIcon(str(ICON_PATH)))  # 창 제목줄·작업 표시줄 (exe 파일 아이콘은 빌드 때 icon.ico)
     register_fonts()  # 테마(qss)가 Pretendard를 쓰므로 먼저
-    app.setFont(QFont(family(), 10))  # qss가 닿지 않는 직접 그리는 글씨(타임라인 등)도 같은 글꼴로
-    app.setStyleSheet(THEME_PATH.read_text(encoding="utf-8"))
+    app.setFont(ui_font(10))  # qss가 닿지 않는 직접 그리는 글씨(타임라인 등)도 같은 글꼴로
 
     migrate_user_files()  # 예전 위치의 개인 설정 → user/
-    window = MainWindow(AppSettings.load(SETTINGS_PATH), SETTINGS_PATH, DEFAULT_WORKSPACE, DeviceMonitor(app))
+    settings = AppSettings.load(SETTINGS_PATH)
+    ThemeManager(app, settings.theme)  # 맥 스타일 다크·라이트 (설정에서 바꾸면 main_window가 다시 입힌다)
+    window = MainWindow(settings, SETTINGS_PATH, DEFAULT_WORKSPACE, DeviceMonitor(app))
     # 위치를 Windows에 맡기면 모니터가 없는 좌표(실측: x=-1714)에 뜰 수 있어 주 모니터 가운데에 고정한다
     screen = app.primaryScreen()
     available = screen.availableGeometry()

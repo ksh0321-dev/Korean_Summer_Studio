@@ -23,13 +23,13 @@ def test_download_then_ready():
         on_progress(0.5)
         have.append(True)
 
-    button = ModelButton("몸매", 70, lambda: bool(have), download, "몸매 보정")
-    assert button.text() == "⬇ 몸매 70MB" and button.isEnabled()
+    button = ModelButton("체형", 70, lambda: bool(have), download, "체형 보정")
+    assert button.text() == "⬇ 체형 70MB" and button.isEnabled()
     results = []
     button.finished.connect(results.append)
     button.click()
     assert wait(app, lambda: results)
-    assert results == [""] and button.text() == "✓ 몸매" and not button.isEnabled()
+    assert results == [""] and button.text() == "✓ 체형" and not button.isEnabled()
 
 
 def test_failure_lets_user_retry_and_big_sizes_in_gb():

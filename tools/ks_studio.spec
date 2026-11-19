@@ -29,7 +29,7 @@ binaries += collect_dynamic_libs("ctranslate2")
 binaries += collect_dynamic_libs("onnxruntime")
 
 datas = []
-datas += collect_data_files("ks_studio", includes=["ui/theme/*.qss", "assets/fonts/*", "assets/icon.*"])
+datas += collect_data_files("ks_studio", includes=["ui/theme/*.qss", "ui/theme/icons/*.svg", "assets/fonts/*", "assets/icon.*"])
 datas += collect_data_files("faster_whisper")  # 말소리 구간 찾기 모델 (silero_vad)
 datas += collect_data_files("insightface")
 

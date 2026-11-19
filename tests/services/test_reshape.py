@@ -1,4 +1,4 @@
-"""사람 층 변형 (몸매·얼굴 작게): 모델 없이 가짜 사람 분리·몸의 점으로. 핵심은 '사람 밖 배경은 화소 하나 안 바뀐다'."""
+"""사람 층 변형 (체형·얼굴 작게): 모델 없이 가짜 사람 분리·몸의 점으로. 핵심은 '사람 밖 배경은 화소 하나 안 바뀐다'."""
 
 import numpy as np
 import pytest
@@ -122,7 +122,7 @@ def test_no_keypoints_means_no_body_change():
 
 
 def test_apply_frame_reshapes_whole_frame_without_face():
-    """몸매는 얼굴이 안 보여도 — 화면 전체를 바꾸되 사람 밖 화소(YUV)는 그대로."""
+    """체형는 얼굴이 안 보여도 — 화면 전체를 바꾸되 사람 밖 화소(YUV)는 그대로."""
     image, person = torso_scene()
     frame = av.VideoFrame.from_ndarray(image, format="rgb24").reformat(format="yuv420p")
     before = frame.to_ndarray()

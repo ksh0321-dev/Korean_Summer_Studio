@@ -79,6 +79,7 @@ class AppSettings:
     default_export_preset: str = ""  # 내보내기 탭을 처음 열 때 고를 프리셋 키 ("" = 직접 고르기)
     # 프로그램
     check_updates: bool = True  # 켤 때 새 버전이 있는지 GitHub에서 확인
+    theme: str = "system"  # 화면 테마: system(시스템 설정 따라) · dark · light (ui.theme.MODES)
     # 컷편집 하이라이트 분할 (core.highlight_cuts.Options)
     highlight_sensitivity: int = 50  # 0 = 아주 뚜렷한 곳만, 100 = 조금만 두드러져도
     highlight_pad: float = 1.0  # 하이라이트 앞뒤로 남길 여유 (초)
@@ -93,7 +94,12 @@ class AppSettings:
     def load(cls, path: Path) -> "AppSettings":
         if not path.exists():
             return cls()
-        data = json.loads(path.read_text(encoding="utf-8"))
+        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "AppSettings":
+        """settings.json 내용 → 설정. 없는 칸은 기본값, 모르는 칸은 버린다."""
+        data = dict(data)
         data["camera"] = _device_ref(data.get("camera"))
         data["microphone"] = _device_ref(data.get("microphone"))
         data["sync_calibrations"] = [

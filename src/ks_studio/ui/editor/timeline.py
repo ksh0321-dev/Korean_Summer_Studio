@@ -31,6 +31,7 @@ from ks_studio.core.project import DEFAULT_VIDEO_TRACKS, MAIN_TRACK, MIN_VIDEO_T
 from ks_studio.core.subtitles import MIN_CUE, move_cue, update_cue
 from ks_studio.core.workspace import Workspace
 from ks_studio.services.sources import SourceCache
+from ks_studio.ui.theme import color as tc
 
 MIME_MEDIA = "application/x-ks-media"
 # 눈금자 띠 아래에 자막 띠 (자막 블록 = 자막 한 줄), 글자 띠 (화면 글자), 소리 띠 (배경 음악·떼어 낸 소리)
@@ -48,15 +49,20 @@ DRAG_START_PX = 5
 SNAP_PX = 8
 MIN_PPF, MAX_PPF = 0.02, 24.0  # 프레임당 픽셀
 RULER_STEPS = (1, 5, 15, 30, 60, 150, 300, 600, 1800, 3600, 9000, 18000)
-DROP_OK, DROP_BAD = QColor(63, 209, 199, 110), QColor(231, 76, 60, 130)
-RANGE_BAR, RANGE_SHADE = QColor("#3fd1c7"), QColor(63, 209, 199, 28)
+DROP_BAD = QColor(231, 76, 60, 130)  # 놓을 수 없는 자리 (놓을 수 있는 자리 · I/O 구간은 테마 강조색)
 ZOOM_STEP = 1.25
 WAVE_ON, WAVE_MUTED = QColor("#2ecc71"), QColor("#5c5c66")
-HIDDEN_SHADE = QColor(22, 22, 26, 170)
 ADD_BUTTON = QRectF(4, 2, HEADER_W - 8, TICKS_H - 4)  # 왼쪽 위 [+ 줄]
 SCROLLBAR_W = 12
 SCORE_H = 30  # 맨 아래 점수 줄
 SCORE_HIGH, SCORE_SPIKE, SCORE_LOW = QColor("#2ecc71"), QColor("#6f9cc8"), QColor("#3d5a78")  # 하이라이트 / 기준은 넘었지만 짧게 튐 / 그 밖
+def _accent(alpha: int) -> QColor:
+    """테마 강조색에 투명도만 바꾼 것."""
+    c = tc("accent")
+    c.setAlpha(alpha)
+    return c
+
+
 HIGHLIGHT_STRIPE = 4  # 하이라이트 컷 V1 클립 위쪽 초록 띠 두께
 AUTOSCROLL_PX = 12  # 끌다가 위아래 끝에서 이 거리 안이면 자동 스크롤
 
@@ -308,12 +314,12 @@ class TimelineWidget(QWidget):
         self._paint_playhead(painter)
 
     def _paint_content(self, painter: QPainter) -> None:
-        painter.fillRect(self.rect(), QColor("#16161a"))
+        painter.fillRect(self.rect(), tc("timeline_bg"))
         tracks = QRectF(HEADER_W, RULER_H, self.width(), self._tracks_bottom() - RULER_H)
         painter.setClipRect(tracks)  # 줄 영역: 스크롤돼도 눈금자·점수 줄 위로 안 그린다
         for track in range(1, self._project.video_tracks + 1):
-            painter.fillRect(QRectF(HEADER_W, self._row_top(track), self.width(), ROW_H), QColor("#1c1c22"))
-        painter.fillRect(QRectF(HEADER_W, self._audio_top(), self.width(), AUDIO_H), QColor("#1a1d1b"))
+            painter.fillRect(QRectF(HEADER_W, self._row_top(track), self.width(), ROW_H), tc("track_bg"))
+        painter.fillRect(QRectF(HEADER_W, self._audio_top(), self.width(), AUDIO_H), tc("audio_bg"))
         project = self._draft or self._project
         for placed in project.placed():
             x0, x1 = self._x(placed.start), self._x(placed.end)
@@ -329,7 +335,7 @@ class TimelineWidget(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
         range_x = self._range_x()
         if range_x is not None:
-            painter.fillRect(QRectF(range_x[0], RULER_H, range_x[1] - range_x[0], self.height()), RANGE_SHADE)
+            painter.fillRect(QRectF(range_x[0], RULER_H, range_x[1] - range_x[0], self.height()), _accent(28))
         painter.setClipRect(QRectF(HEADER_W, 0, self.width(), self.height()))
         self._paint_scores(painter, project)
         self._paint_ruler(painter)
@@ -338,7 +344,7 @@ class TimelineWidget(QWidget):
         self._paint_texts(painter, project)
         self._paint_sounds(painter, project)
         if range_x is not None:
-            painter.fillRect(QRectF(range_x[0], TICKS_H - 5, max(2.0, range_x[1] - range_x[0]), 5), RANGE_BAR)
+            painter.fillRect(QRectF(range_x[0], TICKS_H - 5, max(2.0, range_x[1] - range_x[0]), 5), tc("accent"))
         painter.setClipping(False)
         self._paint_headers(painter)
 
@@ -351,13 +357,13 @@ class TimelineWidget(QWidget):
         return self._x(start), self._x(end)
 
     def _paint_headers(self, painter: QPainter) -> None:
-        painter.fillRect(QRectF(0, 0, HEADER_W, self.height()), QColor("#111114"))
+        painter.fillRect(QRectF(0, 0, HEADER_W, self.height()), tc("header_bg"))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#2a2a31"))
+        painter.setBrush(tc("control"))
         painter.drawRoundedRect(ADD_BUTTON, 4, 4)
-        painter.setPen(QColor("#ffffff"))
+        painter.setPen(tc("text"))
         painter.drawText(ADD_BUTTON, Qt.AlignmentFlag.AlignCenter, "+ 줄")
-        painter.setPen(QColor("#9a9aa3"))
+        painter.setPen(tc("muted"))
         painter.drawText(QRectF(0, TICKS_H, HEADER_W, CAPTION_H), Qt.AlignmentFlag.AlignCenter, "자막")
         painter.drawText(QRectF(0, TEXT_TOP, HEADER_W, TEXT_H), Qt.AlignmentFlag.AlignCenter, "T 글자")
         painter.drawText(QRectF(0, SOUND_TOP, HEADER_W, SOUND_H), Qt.AlignmentFlag.AlignCenter, "♪ 소리")
@@ -365,14 +371,14 @@ class TimelineWidget(QWidget):
         painter.setClipRect(QRectF(0, RULER_H, HEADER_W, self._tracks_bottom() - RULER_H))
         painter.drawText(QRectF(0, self._audio_top(), HEADER_W, AUDIO_H), Qt.AlignmentFlag.AlignCenter, "A1")
         for track in range(1, self._project.video_tracks + 1):
-            painter.setPen(QColor("#9a9aa3"))
+            painter.setPen(tc("muted"))
             painter.drawText(QRectF(8, self._row_top(track) + 2, HEADER_W, 20), Qt.AlignmentFlag.AlignVCenter, f"V{track}")
             for kind, off in (("hide", track in self._project.hidden), ("mute", track in self._project.muted)):
                 rect = self._header_button(track, kind)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor("#5a2a2a" if off else "#2a2a31"))
+                painter.setBrush(tc("off_bg" if off else "control"))
                 painter.drawRoundedRect(rect, 4, 4)
-                painter.setPen(QColor("#ffffff" if not off else "#c8a0a0"))
+                painter.setPen(tc("text" if not off else "off_text"))
                 glyph = {"hide": "👁", "mute": "🔇" if off else "🔊"}[kind]
                 painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, glyph)
                 if off and kind == "hide":
@@ -385,7 +391,7 @@ class TimelineWidget(QWidget):
         fps = self._project.fps
         step = next((s for s in RULER_STEPS if s * self._ppf >= 70), RULER_STEPS[-1])
         first = int(max(0, self._frame_at(HEADER_W)) // step * step)
-        painter.setPen(QColor("#6f6f78"))
+        painter.setPen(tc("muted"))
         frame = first
         while self._x(frame) < self.width():
             x = self._x(frame)
@@ -415,7 +421,7 @@ class TimelineWidget(QWidget):
 
     def _paint_captions(self, painter: QPainter, project: Project) -> None:
         """자막 띠: 자막 줄마다 블록 (글은 들어가는 만큼). 누르면 그 자막으로 가고, 끌면 옮기고, 양 끝을 끌면 길이를 바꾼다."""
-        painter.fillRect(QRectF(HEADER_W, TICKS_H, self.width(), CAPTION_H), QColor("#14141a"))
+        painter.fillRect(QRectF(HEADER_W, TICKS_H, self.width(), CAPTION_H), tc("lane_bg"))
         font = painter.font()
         font.setPixelSize(11)
         painter.setFont(font)
@@ -483,7 +489,7 @@ class TimelineWidget(QWidget):
 
     def _paint_texts(self, painter: QPainter, project: Project) -> None:
         """글자 띠: 화면 글자마다 블록. 누르면 '글자' 탭에서 고르고, 끌면 옮기고, 양 끝을 끌면 보이는 시간을 바꾼다."""
-        painter.fillRect(QRectF(HEADER_W, TEXT_TOP, self.width(), TEXT_H), QColor("#17141a"))
+        painter.fillRect(QRectF(HEADER_W, TEXT_TOP, self.width(), TEXT_H), tc("lane_bg"))
         for item, rect in zip(project.texts, self._text_rects(project)):
             if rect.right() < HEADER_W or rect.left() > self.width():
                 continue
@@ -542,7 +548,7 @@ class TimelineWidget(QWidget):
 
     def _paint_sounds(self, painter: QPainter, project: Project) -> None:
         """소리 띠: 배경 음악(초록)·떼어 낸 소리(주황) 조각. 끌어 옮기고 양 끝을 끌어 자른다."""
-        painter.fillRect(QRectF(HEADER_W, SOUND_TOP, self.width(), SOUND_H), QColor("#121417"))
+        painter.fillRect(QRectF(HEADER_W, SOUND_TOP, self.width(), SOUND_H), tc("lane_bg"))
         for sound in project.sounds:
             rect = self._sound_rect(project, sound)
             if rect.right() < HEADER_W or rect.left() > self.width():
@@ -626,7 +632,7 @@ class TimelineWidget(QWidget):
             self._paint_waveform(painter, project, clip, start, path, audio, color, 10 ** (clip.volume_db / 20))
         self._paint_fades(painter, project, clip, audio)
         if placed.track in project.hidden:
-            painter.fillRect(picture, HIDDEN_SHADE)
+            painter.fillRect(picture, tc("hidden_shade"))
         if main and self._highlights is not None:
             info = self._highlights.clip(clip)
             if info is not None and info.is_highlight:
@@ -652,8 +658,8 @@ class TimelineWidget(QWidget):
         """맨 아래 점수 줄: V1 클립마다 점수 막대(하이라이트 구간은 초록) · 기준 점선 · 컷 평균 뱃지."""
         top = self._tracks_bottom()
         band = QRectF(HEADER_W, top, self.width() - HEADER_W, SCORE_H)
-        painter.fillRect(band, QColor("#121216"))
-        painter.setPen(QColor("#2a2a31"))
+        painter.fillRect(band, tc("lane_bg"))
+        painter.setPen(tc("line"))
         painter.drawLine(band.topLeft(), band.topRight())
         if self._highlights is None:
             return
@@ -674,9 +680,9 @@ class TimelineWidget(QWidget):
                 color = SCORE_HIGH if inside else SCORE_SPIKE if value >= info.enter else SCORE_LOW
                 painter.fillRect(QRectF(x, base - bar, 2, bar), color)
             line = base - min(1.0, info.enter / 100) * height
-            painter.setPen(QPen(QColor(255, 255, 255, 70), 1, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(tc("grid"), 1, Qt.PenStyle.DashLine))
             painter.drawLine(QPointF(x0, line), QPointF(x1, line))
-            painter.setPen(QColor("#2a2a31"))
+            painter.setPen(tc("line"))
             painter.drawLine(QPointF(self._x(placed.start), top), QPointF(self._x(placed.start), top + SCORE_H))
             self._paint_badge(painter, QRectF(x0, top, x1 - x0, SCORE_H), f"{info.mean:.0f}", info.is_highlight)
 
@@ -715,11 +721,11 @@ class TimelineWidget(QWidget):
         if self._drop[0] == "main":
             x = self._x(self._main_bounds(self._project)[self._drop[1]])
             top = self._row_top(MAIN_TRACK) - 2
-            painter.fillRect(QRectF(x - 2, top, 4, self._audio_top() + AUDIO_H + 2 - top), QColor("#3fd1c7"))
+            painter.fillRect(QRectF(x - 2, top, 4, self._audio_top() + AUDIO_H + 2 - top), tc("accent"))
             return
         _, track, start, length, ok = self._drop
         x0, x1 = self._x(start), self._x(start + length)
-        painter.fillRect(QRectF(x0, self._row_top(track), max(2.0, x1 - x0), ROW_H), DROP_OK if ok else DROP_BAD)
+        painter.fillRect(QRectF(x0, self._row_top(track), max(2.0, x1 - x0), ROW_H), _accent(110) if ok else DROP_BAD)
 
     def _paint_label(self, painter: QPainter, rect: QRectF, text: str) -> None:
         """썸네일·파형 위에서도 읽히게 어두운 배경을 깐다."""

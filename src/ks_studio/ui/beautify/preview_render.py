@@ -39,7 +39,7 @@ def face_square(shape, landmarks: np.ndarray) -> tuple[int, int, int, int]:
 
 
 def _body(rgb: np.ndarray, landmarks: np.ndarray | None, settings: BeautySettings):
-    """몸매·얼굴 작게를 켰고 몸 모델이 있으면 그 그림의 사람 분석 (없으면 None — 그 효과만 빠진다)."""
+    """체형·얼굴 작게를 켰고 몸 모델이 있으면 그 그림의 사람 분석 (없으면 None — 그 효과만 빠진다)."""
     if not (needs_body(settings) and body_models_ready()):
         return None
     return body_for_image(rgb, landmarks, fill=make_fill(settings.fill))  # 한 장이라 기억·섞기는 없다
@@ -64,7 +64,7 @@ def face_crop(rgb: np.ndarray, landmarks: np.ndarray, size: int) -> np.ndarray:
 def sample_strip(rgb: np.ndarray, landmarks: np.ndarray, settings: BeautySettings, size: int) -> np.ndarray:
     """샘플 컷 한 줄: 원본 · 적용 범위 · 적용 후 (각 size×size). 얼굴만 잘라 줄인 뒤 효과를 입힌다.
 
-    몸매 효과를 켰으면 몸이 다 보이게 화면 전체를 (비율을 지켜) 넣는다.
+    체형 효과를 켰으면 몸이 다 보이게 화면 전체를 (비율을 지켜) 넣는다.
     """
     whole = any(getattr(settings, name) > 0 for name in BODY_EFFECTS)
     left, top, right, bottom = (0, 0, rgb.shape[1], rgb.shape[0]) if whole else face_square(rgb.shape, landmarks)

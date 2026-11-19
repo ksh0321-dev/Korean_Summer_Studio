@@ -17,6 +17,14 @@ SAFE_MARGINS = (0.06, 0.12, 0.16, 0.22)
 CAPTION_BOTTOM_MAX = 0.85
 
 
+def _sized(base: QFont, point_size: int, bold: bool = False) -> QFont:
+    """위젯 글꼴(앱 글꼴 · 힌팅 설정 포함)을 크기·굵기만 바꿔서."""
+    font = QFont(base)
+    font.setPointSize(point_size)
+    font.setBold(bold)
+    return font
+
+
 class VideoView(QWidget):
     caption_moved = Signal(float)  # 자막을 끌어 놓은 자리: 아래 여백 (화면 높이 비율)
     text_moved = Signal(str, float, float)  # 글자를 끌어 놓은 자리: 글자 id, 가운데 (가로, 세로) 화면 비율
@@ -171,11 +179,11 @@ class VideoView(QWidget):
             badge = QRect(target.left() + 12, target.top() + 12, 170, 32)
             painter.fillRect(badge, QColor(0, 0, 0, 160))
             painter.setPen(QColor("#ff4d4d"))
-            painter.setFont(QFont(self.font().family(), 12, QFont.Weight.Bold))
+            painter.setFont(_sized(self.font(), 12, bold=True))
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, self._badge)
         if self._overlay:
             painter.setPen(QColor("#ffffff"))
-            painter.setFont(QFont(self.font().family(), max(24, target.height() // 4), QFont.Weight.Bold))
+            painter.setFont(_sized(self.font(), max(24, target.height() // 4), bold=True))
             painter.drawText(target, Qt.AlignmentFlag.AlignCenter, self._overlay)
 
     def _paint_safe_zone(self, painter: QPainter, target: QRect) -> None:
@@ -190,7 +198,7 @@ class VideoView(QWidget):
         painter.fillRect(QRectF(safe.right(), safe.top(), outer.right() - safe.right(), safe.height()), shade)
         painter.setPen(QPen(QColor(255, 120, 120, 200), 1, Qt.PenStyle.DashLine))
         painter.drawRect(safe)
-        painter.setFont(QFont(self.font().family(), 9))
+        painter.setFont(_sized(self.font(), 9))
         painter.drawText(safe.adjusted(4, 2, -4, -2), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, "숏폼 안전 영역")
 
     # ── 자막 끌기 ────────────────────────────────────────────────
