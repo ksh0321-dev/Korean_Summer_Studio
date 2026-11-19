@@ -283,7 +283,8 @@ def save_probes(path: Path, probes: list[Probe]) -> None:
         jpeg_sizes=np.array([len(e) for e in encoded], np.int64),
         face_counts=np.array([len(p.faces) for p in probes], np.int64),
         landmarks=np.array([f.landmarks for f in faces], np.float64).reshape(-1, LANDMARKS, 2),
-        embeddings=np.array([f.embedding for f in faces], np.float32).reshape(len(faces), -1),
+        # 얼굴이 없으면 (0, 512): reshape(0, -1)은 길이를 정할 수 없어 오류였다 (얼굴 없는 영상에서 AI 보정 탭 '얼굴 찾기 실패')
+        embeddings=np.array([f.embedding for f in faces], np.float32).reshape(len(faces), -1) if faces else np.zeros((0, 512), np.float32),
     )
     tmp.replace(path)
 

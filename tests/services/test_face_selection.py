@@ -69,6 +69,21 @@ def test_sample_probes_cache_roundtrip(tmp_path):
     assert load_probes(tmp_path / "missing.npz") is None
 
 
+def test_probes_without_any_face_save_and_load(tmp_path):
+    """얼굴이 하나도 없는 영상(풍경·화면 녹화)도 샘플 캐시를 저장한다 — 예전에는 reshape 오류로 AI 보정 탭에 '얼굴 찾기 실패'."""
+    import numpy as np
+
+    from ks_studio.services.face import Probe, load_probes, save_probes
+
+    rgb = np.full((90, 160, 3), 120, np.uint8)
+    path = tmp_path / "x.npz"
+    save_probes(path, [Probe(10, rgb, ()), Probe(40, rgb, ())])
+    back = load_probes(path)
+    assert [p.frame for p in back] == [10, 40] and all(p.faces == () for p in back)
+    save_probes(path, [])  # 장면도 없을 때
+    assert load_probes(path) == []
+
+
 def test_face_model_download_detects_and_unpacks(tmp_path):
     """모델이 없으면 '없음', 내려받으면 쓰는 파일 셋이 제자리에 (묶음 안 폴더가 한 겹 더 있어도)."""
     import zipfile

@@ -99,3 +99,17 @@ def test_thumbnail_and_workspace_lists(ws):
     project = add_media(add_media(Project(), "logo.png"), "blue.mp4")
     project.save(ws.project_file)
     assert ws.videos() == ["blue.mp4"]  # AI 보정·색 보정·내보내기 탭에는 영상만
+
+
+def test_color_and_ai_tabs_list_only_videos(ws):
+    """색 보정 · AI 보정 탭은 목록을 따로 만든다 — 그림이 끼면 안 된다 (설명서 화면을 찍다 찾음)."""
+    from types import SimpleNamespace
+
+    from ks_studio.core.edits import add_media
+    from ks_studio.ui.beautify.beautify_page import BeautifyPage
+    from ks_studio.ui.color.color_page import ColorPage
+
+    add_media(add_media(Project(), "logo.png"), "blue.mp4").save(ws.project_file)
+    page = SimpleNamespace(_workspace=ws, _state=SimpleNamespace(imported=("other.png",)))
+    assert ColorPage._sources_list(page) == ["blue.mp4"]
+    assert BeautifyPage._sources_list(page) == ["blue.mp4"]

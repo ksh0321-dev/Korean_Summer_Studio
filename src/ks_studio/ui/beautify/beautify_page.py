@@ -453,7 +453,10 @@ class BeautifyPage(QWidget):
         found = [ws.to_source(p) for p in ws.recordings()]
         found += list(project.media)
         found += list(self._state.imported)
-        return [s for s in dict.fromkeys(found) if s not in project.removed]  # 컷편집 워크스페이스에서 뺀 녹화본은 숨긴다
+        from ks_studio.core.stills import is_still
+
+        # 컷편집 워크스페이스에서 뺀 녹화본은 숨긴다. 그림은 영상이 아니라 뺀다
+        return [s for s in dict.fromkeys(found) if s not in project.removed and not is_still(s)]
 
     def _fill_list(self) -> None:
         current = self._source

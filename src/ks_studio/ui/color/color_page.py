@@ -369,7 +369,9 @@ class ColorPage(QWidget):
         ws = self._workspace
         project = Project.load(ws.project_file)
         found = [ws.to_source(p) for p in ws.recordings()] + list(project.media) + list(self._state.imported)
-        return [s for s in dict.fromkeys(found) if s not in project.removed]
+        from ks_studio.core.stills import is_still
+
+        return [s for s in dict.fromkeys(found) if s not in project.removed and not is_still(s)]  # 그림은 영상 목록에서 뺀다
 
     def _fill_list(self) -> None:
         current = self._source
