@@ -30,7 +30,7 @@ from ks_studio.services.sources import SourceCache
 from ks_studio.ui.editor.timeline import MIME_MEDIA, format_frames
 
 VIDEO_FILTER = "영상 (*.mp4 *.mov *.mkv *.m4v *.avi *.webm)"
-MEDIA_FILTER = "영상·사진 (*.mp4 *.mov *.mkv *.m4v *.avi *.webm *.jpg *.jpeg *.png *.webp *.bmp)"  # 사진은 5초 영상으로
+MEDIA_FILTER = "영상·사진 (*.mp4 *.mov *.mkv *.m4v *.avi *.webm *.jpg *.jpeg *.png *.webp *.bmp)"  # 사진·PNG는 그림 클립 (core.stills)
 
 
 def show_in_explorer(path: Path) -> None:
@@ -131,9 +131,12 @@ class MediaBin(QWidget):
         info = self._sources.info(item.path)
         if info is None:
             return f"{name}\n⚠ 읽을 수 없음"
-        parts = [format_frames(round(info.duration), 1, with_frames=False), f"{info.fps:.2f}".rstrip("0").rstrip(".") + "fps"]
-        if abs(info.fps - fps) > 0.01:
-            parts.append(f"→{fps}fps로 변환")
+        if info.still:  # 그림: 길이 없음 (놓으면 5초, 타임라인에서 늘인다)
+            parts = [f"그림 {info.width}×{info.height}"]
+        else:
+            parts = [format_frames(round(info.duration), 1, with_frames=False), f"{info.fps:.2f}".rstrip("0").rstrip(".") + "fps"]
+            if abs(info.fps - fps) > 0.01:
+                parts.append(f"→{fps}fps로 변환")
         if Path(item.source).is_absolute():
             parts.append("참조")
         text = f"{name}\n" + " · ".join(parts)

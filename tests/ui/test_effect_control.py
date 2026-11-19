@@ -31,3 +31,11 @@ def test_skin_tab_has_nasolabial_with_tip():
     assert ("nasolabial", "팔자주름") in skin
     assert "nasolabial" in EFFECTS and EFFECT_NAMES["nasolabial"] == "팔자주름"
     assert "60~80%" in EFFECT_TIPS["nasolabial"]
+
+
+def test_nose_tip_has_its_own_slider_next_to_nose_slim():
+    from ks_studio.core.beauty import EFFECTS, BeautySettings
+    from ks_studio.ui.beautify.beautify_page import EFFECT_NAMES, EFFECT_TIPS
+
+    assert "nose_tip" in EFFECTS and EFFECT_NAMES["nose_tip"] == "콧기둥 좁히기" and "콧볼" in EFFECT_TIPS["nose_tip"]
+    assert BeautySettings.from_dict({"nose_slim": 0.5}).nose_tip == 0.0  # 예전 설정 파일

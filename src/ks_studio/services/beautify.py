@@ -167,7 +167,7 @@ def _apply_face(rgb: np.ndarray, landmarks: np.ndarray | None, settings: BeautyS
         _eye_clear(face, lm, k["eye_clear"])
     # 윤곽 변형(갸름·광대·턱)은 서로 붙어 있어 한 변형장으로 (따로 하면 이음매가 물결친다)
     _warp(face, slim_pulls(lm, k["slim"]) + cheekbone_pulls(lm, k["cheekbone"]) + chin_pulls(lm, k["chin"]))
-    _squeeze(face, nose_squeeze(lm, k["nose_slim"]))
+    _squeeze(face, nose_squeeze(lm, k["nose_slim"], k["nose_tip"]))
     _warp(face, nose_length_pulls(lm, k["nose_length"]))
     _warp(face, smile_pulls(lm, k["smile"]))
     for zoom in eye_zooms(lm, k["eyes"]):
@@ -242,6 +242,7 @@ REGION_COLORS = {  # RGB
     "eyes": (80, 160, 255),
     "face_small": (255, 170, 210),
     "nose_slim": (60, 200, 255),
+    "nose_tip": (120, 160, 255),
     "nose_length": (40, 230, 220),
     "blush": (255, 105, 150),
     "lip": (255, 60, 90),
@@ -302,9 +303,9 @@ def _areas(image: np.ndarray, lm: np.ndarray, settings: BeautySettings) -> list[
         pulls = make(lm, getattr(settings, kind))
         if pulls:
             areas.append((kind, circles(pulls), pulls))
-    squeeze = nose_squeeze(lm, settings.nose_slim)
-    if squeeze is not None:  # 움직이는 만큼 칠한다 (코끝은 그대로라 비어 보인다)
-        areas.append(("nose_slim", _squeeze_area(shape, squeeze), nose_pulls(lm, settings.nose_slim)))
+    for kind, squeeze in (("nose_slim", nose_squeeze(lm, settings.nose_slim)), ("nose_tip", nose_squeeze(lm, 0.0, settings.nose_tip))):
+        if squeeze is not None:  # 움직이는 만큼 칠한다 (콧볼 축소는 코끝이, 콧기둥은 콧볼 바깥이 비어 보인다 — 그대로이므로)
+            areas.append((kind, _squeeze_area(shape, squeeze), nose_pulls(lm, settings.nose_slim) if kind == "nose_slim" else []))
     if settings.eyes:
         areas.append(("eyes", circles(eye_zooms(lm, settings.eyes)), []))
     if settings.face_small:
@@ -361,14 +362,15 @@ def _squeeze(image: np.ndarray, squeeze) -> None:
 
 
 def _squeeze_area(shape, squeeze) -> np.ndarray:
-    """적용 범위 보기: 움직임 크기 (콧볼 바깥 = 1)."""
+    """적용 범위 보기: 움직임 크기 (가장 많이 움직이는 곳 = 1)."""
     mask = np.zeros(shape[:2], np.float32)
     box = _squeeze_box(shape, squeeze)
-    if box is not None and squeeze.move > 0:
+    if box is not None:
         x0, y0, x1, y1 = box
         ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
         dx, dy = squeeze_shift(squeeze, xs, ys)
-        mask[y0:y1, x0:x1] = np.hypot(dx, dy) / squeeze.move
+        size = np.hypot(dx, dy)
+        mask[y0:y1, x0:x1] = size / max(float(size.max()), 1e-6)
     return mask
 
 

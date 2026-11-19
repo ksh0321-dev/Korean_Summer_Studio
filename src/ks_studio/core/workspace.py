@@ -86,13 +86,16 @@ class Workspace:
         return sorted(self.exports_dir.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
 
     def videos(self, extra: tuple[str, ...] = ()) -> list[str]:
-        """자막·내보내기 탭에서 고를 수 있는 영상: 녹화본 · 컷편집 결과 · AI 보정본 · 컷편집에 가져온 미디어 · 탭에서 가져온 것."""
+        """자막·내보내기 탭에서 고를 수 있는 영상: 녹화본 · 컷편집 결과 · AI 보정본 · 컷편집에 가져온 미디어 · 탭에서 가져온 것.
+        그림(사진·PNG)은 빼고 영상만."""
         from ks_studio.core.project import Project  # project.json 읽기 (순환 import 없음)
 
         project = Project.load(self.project_file)
         found = [self.to_source(p) for p in (*self.recordings(), *self.cut_exports(), *self.beautified())]
         found += list(project.media) + list(extra)
-        return [s for s in dict.fromkeys(found) if s not in project.removed]
+        from ks_studio.core.stills import is_still
+
+        return [s for s in dict.fromkeys(found) if s not in project.removed and not is_still(s)]
 
     @property
     def test_partial(self) -> Path:

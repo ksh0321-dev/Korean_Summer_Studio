@@ -150,3 +150,10 @@ def test_cleanup_keeps_spans_cache(setup):
     P(clips=(Clip(source, 0, 10),)).save(ws.project_file)
     _live, keep = project_files(ws)
     assert tb.spans_file(track_path_for(ws.cache_dir, video, settings)) in keep
+
+
+def test_work_size_turned_clip_needs_the_other_side():
+    """90°·270° 돌린 클립: 돌린 뒤의 가로·세로가 출력을 채워야 한다 (가로 4K를 돌려 가로 1080p로 → 흐려지면 안 된다)."""
+    assert tb.work_size((3840, 2160), (1920, 1080), Clip("a", 0, 1, rotation=90)) == (3414, 1920)
+    assert tb.work_size((3840, 2160), (1920, 1080), Clip("a", 0, 1, rotation=270)) == (3414, 1920)
+    assert tb.work_size((3840, 2160), (1920, 1080), Clip("a", 0, 1, rotation=180)) == (1920, 1080)

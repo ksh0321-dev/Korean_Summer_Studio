@@ -385,3 +385,19 @@ def test_nose_slim_full_strength_moves_wing_by_squeeze_max():
     moved = left + 380 - 418.5
     # 100% = 콧볼 바깥이 (가운데~콧볼) 거리 × 최대치 쪽으로. 결과 화소가 원본 어디서 오는지로 변형해서(역방향) 실제로는 조금 덜 간다
     assert 0.6 * 80 * NOSE_SQUEEZE_MAX < moved <= 80 * NOSE_SQUEEZE_MAX + 1
+
+
+def test_nose_tip_narrows_tip_but_not_wing_edge():
+    from ks_studio.core.beauty import NOSE_TIP_MAX
+
+    lm = fake_face()
+    image = canvas()
+    for x in (485, 515):  # 코끝 양쪽 (가운데에서 ±15px)
+        image[440:530, x - 1 : x + 2] = 0
+    image[480:500, 417:419] = 0  # 콧볼 바깥 (x=420) 바로 왼쪽
+    out = apply(image, lm, BeautySettings(nose_tip=1.0))
+    left, right = _dark_columns(out[495, 440:560, 0])
+    narrowed = 1 - (right - left) / 30
+    assert 0.6 * NOSE_TIP_MAX < narrowed <= NOSE_TIP_MAX + 0.02  # 코끝 폭이 줄었다 (역방향 변형이라 이름값보다 조금 덜)
+    (wing,) = _dark_columns(out[490, 380:440, 0])
+    assert wing + 380 == pytest.approx(417.5, abs=0.5)  # 콧볼 바깥은 그대로

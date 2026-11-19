@@ -37,7 +37,9 @@ BLUSH_COLOR = (232, 112, 128)  # RGB, 자연스러운 핑크
 NOSE_SQUEEZE_MAX = 0.3  # 강도 100%: 콧볼 바깥이 이만큼(코 가운데~콧볼 바깥 거리의 30%) 안으로.
 # 실측 (샘플 쇼츠 5장면, 다시 찾은 얼굴 점): 콧볼 폭 약 −5% (−5.2~−5.4%) · 코끝 모양 그대로. 0.4는 볼 쪽에 휜 자국이 보였다.
 # 얼굴 점 숫자는 검출기가 코 전체 모양에 맞춰 찍어서, 코끝까지 줄이던 옛 방식(−10.6%)보다 작게 나온다 — 눈으로 비교해 정함
-NOSE_TIP_KEEP = 0.4  # 코 가운데에서 이 거리 안(코끝·콧기둥)은 그대로
+NOSE_TIP_KEEP = 0.4  # 코 가운데에서 이 거리 안(코끝·콧기둥)은 콧볼 축소로는 그대로
+NOSE_TIP_MAX = 0.3  # 콧기둥 좁히기 100%: 코끝 폭 안의 점이 가운데 쪽으로 거리의 30%만큼 (모양 그대로). 콧볼까지 가며 0
+# 실측 (2026-11-19, 가짜 얼굴 코끝 양쪽 줄): 코끝 폭 −23%. 샘플 쇼츠 확대 그림: 0.2는 약하고 0.4는 콧구멍 사이가 붙고 콧볼이 부풀어 보였다
 NOSE_OUTER_FADE = 0.7  # 콧볼 바깥에서 볼 쪽으로 이만큼 가며 움직임이 0이 된다
 NOSE_FADE_UP, NOSE_FADE_DOWN = 0.5, 0.35  # 콧볼 높이(코 옆 아래 ~ 콧구멍 아래)에서 위(콧대)·아래(윗입술)로 서서히 0
 NASOLABIAL = (0.04, 0.12, 0.05, 0.09)  # 팔자주름 띠: 콧볼 바깥에서 밖으로 0.04 · 입꼬리에서 밖으로 0.12 · 아래로 0.05 · 반폭 0.09 (눈 사이 거리 대비)
@@ -100,7 +102,7 @@ LIP_COLORS = {  # 칸 값 → (이름, RGB)
 LIP_GLOSS_SHEEN = (0.55, 0.42, 0.30)  # 광택 하이라이트 타원: 아랫입술에서 안쪽 쪽으로 0.55 · 반지름 가로(입 폭 대비) 0.42 · 세로(아랫입술 두께 대비) 0.30
 EFFECTS = (  # BeautySettings의 효과 세기 칸 (chin만 -1~1, 나머지 0~1)
     "smooth", "blemish", "brighten", "dark_circle", "nasolabial",
-    "slim", "cheekbone", "chin", "eyes", "nose_slim", "nose_length", "smile", "face_small",
+    "slim", "cheekbone", "chin", "eyes", "nose_slim", "nose_tip", "nose_length", "smile", "face_small",
     "blush", "contour", "eyeshadow", "lip", "lip_gloss", "teeth", "eye_clear",
     "waist", "shoulders", "legs", "bg_blur",
 )
@@ -119,6 +121,7 @@ class BeautySettings:
     chin: float = 0.0  # 턱 길이 -1(짧게)~1(길게)
     eyes: float = 0.0  # 눈 키우기
     nose_slim: float = 0.0  # 콧볼 축소
+    nose_tip: float = 0.0  # 콧기둥 좁히기 (코끝·콧기둥 폭)
     nose_length: float = 0.0  # 코 길이 줄이기
     smile: float = 0.0  # 웃는 입
     face_small: float = 0.0  # 얼굴 작게
@@ -248,6 +251,7 @@ class NoseSqueeze:
     fade_up: float
     fade_down: float
     move: float  # 콧볼 바깥이 안으로 들어오는 거리 (px)
+    tip_scale: float = 0.0  # 콧기둥 좁히기: 코끝 폭 안의 점이 가운데 쪽으로 (거리 × 이 비율)만큼
 
     def corners(self) -> np.ndarray:
         """움직임이 0이 아닌 곳을 덮는 사각형의 네 모서리 (화면 좌표)."""
@@ -262,9 +266,9 @@ def _smoothstep(t: np.ndarray) -> np.ndarray:
     return t * t * (3 - 2 * t)
 
 
-def nose_squeeze(lm: np.ndarray, strength: float) -> NoseSqueeze | None:
-    """얼굴 점으로 콧볼 축소 변형을 정한다 (strength 0이면 None)."""
-    if strength <= 0:
+def nose_squeeze(lm: np.ndarray, strength: float, tip: float = 0.0) -> NoseSqueeze | None:
+    """얼굴 점으로 코 변형을 정한다: strength = 콧볼 축소, tip = 콧기둥 좁히기 (둘 다 0이면 None)."""
+    if strength <= 0 and tip <= 0:
         return None
     center = lm[list(NOSE_CENTER)].mean(axis=0)
     across = lm[EYE_OUTER[1]] - lm[EYE_OUTER[0]]
@@ -279,27 +283,33 @@ def nose_squeeze(lm: np.ndarray, strength: float) -> NoseSqueeze | None:
         float(center[0]), float(center[1]), float(u[0]), float(u[1]),
         tip=NOSE_TIP_KEEP * wing, wing=wing, outer=NOSE_OUTER_FADE * wing,
         top=min(top, bottom), bottom=bottom, fade_up=NOSE_FADE_UP * wing, fade_down=NOSE_FADE_DOWN * wing,
-        move=NOSE_SQUEEZE_MAX * wing * min(1.0, strength),
+        move=NOSE_SQUEEZE_MAX * wing * min(1.0, max(0.0, strength)),
+        tip_scale=NOSE_TIP_MAX * min(1.0, max(0.0, tip)),
     )
 
 
 def squeeze_shift(squeeze: NoseSqueeze, xs: np.ndarray, ys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(xs, ys) 화소가 움직이는 양 (dx, dy). 코 가운데 쪽으로 가로로만."""
+    """(xs, ys) 화소가 움직이는 양 (dx, dy). 코 가운데 쪽으로 가로로만.
+
+    콧볼 축소: 코끝 폭(tip) 안은 0 → 콧볼 바깥(wing)에서 move → 볼 쪽으로 0.
+    콧기둥 좁히기: 코끝 폭 안은 가운데에서 거리 × tip_scale (모양 그대로 좁아짐) → 콧볼 바깥까지 부드럽게 0. 둘은 더한다.
+    """
     s = squeeze
     rx, ry = xs - s.cx, ys - s.cy
     u = rx * s.ux + ry * s.uy
     v = -rx * s.uy + ry * s.ux
     a = np.abs(u)
     across = np.where(a <= s.wing, _smoothstep((a - s.tip) / (s.wing - s.tip)), 1 - _smoothstep((a - s.wing) / s.outer))
+    middle = a * (1 - _smoothstep((a - s.tip) / (s.wing - s.tip)))  # 코끝 안은 거리 그대로, 콧볼 바깥에서 0
     height = np.minimum(_smoothstep((v - s.top + s.fade_up) / s.fade_up), 1 - _smoothstep((v - s.bottom) / s.fade_down))
-    amount = -np.sign(u) * s.move * across * height
+    amount = -np.sign(u) * (s.move * across + s.tip_scale * middle) * height
     return amount * s.ux, amount * s.uy
 
 
 def nose_pulls(lm: np.ndarray, strength: float) -> list[Pull]:
     """'적용 범위 보기'의 화살표: 양쪽 콧볼 바깥 → 들어가는 자리 (실제 변형은 nose_squeeze)."""
     squeeze = nose_squeeze(lm, strength)
-    if squeeze is None:
+    if squeeze is None or squeeze.move <= 0:
         return []
     pulls = []
     for outer, _ in NOSE_WINGS:

@@ -1,28 +1,32 @@
-"""사진 ↔ 영상: 사진을 가져오면 짧은 영상으로 바꿔 타임라인에 넣고, 지금 화면을 사진(썸네일)으로 저장한다.
+"""그림 읽기·저장: 그림 클립(사진·PNG를 그대로 타임라인에 — core.stills)의 RGBA 읽기, 지금 화면을 사진(썸네일)으로 저장.
 
-사진을 영상으로 바꿔 두면 나머지(타임라인·자르기·AI 보정·내보내기)는 영상과 똑같이 다룰 수 있다.
+예전에는 사진을 5초짜리 영상으로 바꿔 넣었다 (알파가 버려져 투명한 곳이 검게 나오고 5초를 넘길 수 없었다).
+그렇게 만든 옛 프로젝트의 .mp4는 영상으로 그대로 열린다.
 """
 
-from fractions import Fraction
 from pathlib import Path
 
-import av
 import numpy as np
 
-from ks_studio.services.yuv import from_rgb, to_rgb
+from ks_studio.core.stills import is_still
+from ks_studio.services.yuv import to_rgb
 
-IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
-PHOTO_SECONDS = 5.0  # 사진 한 장의 기본 길이 (타임라인에서 줄이고 늘인다 — 늘이려면 처음부터 길게)
-PHOTO_FPS = 30
-PHOTO_LONG_SIDE = 3840  # 이보다 큰 사진은 줄인다 (4K)
+PHOTO_LONG_SIDE = 3840  # 이보다 큰 그림은 줄인다 (4K)
 
 
 def is_image(path: Path) -> bool:
-    return path.suffix.lower() in IMAGE_SUFFIXES
+    return is_still(path)
 
 
 def read_image(path: Path) -> np.ndarray | None:
     """사진 → RGB 배열 (휴대폰 사진의 회전 정보까지 반영). 못 읽으면 None."""
+    rgba = read_image_rgba(path)
+    return None if rgba is None else np.ascontiguousarray(rgba[..., :3])
+
+
+def read_image_rgba(path: Path) -> np.ndarray | None:
+    """그림 → RGBA 배열 (알파는 곱하지 않은 값, 투명도 없는 그림은 255). EXIF 회전 반영, 긴 변 4K까지. 못 읽으면 None."""
+    from PySide6.QtCore import Qt
     from PySide6.QtGui import QImage, QImageReader
 
     reader = QImageReader(str(path))
@@ -30,36 +34,12 @@ def read_image(path: Path) -> np.ndarray | None:
     image = reader.read()
     if image.isNull():
         return None
-    image = image.convertToFormat(QImage.Format.Format_RGB888)
+    if max(image.width(), image.height()) > PHOTO_LONG_SIDE:
+        image = image.scaled(PHOTO_LONG_SIDE, PHOTO_LONG_SIDE, Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+    image = image.convertToFormat(QImage.Format.Format_RGBA8888)
     h, w = image.height(), image.width()
-    return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, : w * 3].reshape(h, w, 3).copy()
-
-
-def image_to_video(path: Path, output: Path, seconds: float = PHOTO_SECONDS, fps: int = PHOTO_FPS) -> Path:
-    """사진 한 장을 seconds초짜리 무음 영상으로 (짝수 크기, 4K까지). 만든 파일을 돌려준다."""
-    from ks_studio.services.optimize import add_video_stream
-
-    rgb = read_image(path)
-    if rgb is None:
-        raise ValueError(f"사진을 읽을 수 없습니다: {path.name}")
-    h, w = rgb.shape[:2]
-    scale = min(1.0, PHOTO_LONG_SIDE / max(w, h))
-    size = (max(2, round(w * scale) // 2 * 2), max(2, round(h * scale) // 2 * 2))
-    frame = from_rgb(rgb, "yuv420p", *size)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    tmp = output.with_name(output.name + ".part")
-    try:
-        with av.open(str(tmp), "w", format="mp4", options={"movflags": "+faststart"}) as dst:
-            stream = add_video_stream(dst, size, fps)
-            for k in range(max(1, round(seconds * fps))):
-                frame.pts, frame.time_base = k, Fraction(1, fps)
-                dst.mux(stream.encode(frame))
-            dst.mux(stream.encode(None))
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
-    tmp.replace(output)
-    return output
+    return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, : w * 4].reshape(h, w, 4).copy()
 
 
 def save_still(rgb: np.ndarray, output: Path) -> Path:

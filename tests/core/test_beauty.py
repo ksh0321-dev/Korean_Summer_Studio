@@ -223,3 +223,26 @@ def test_ai_state_keeps_memos(tmp_path):
     path = tmp_path / "settings.json"
     save_ai_state(path, AiState({}, memos={"recordings/a.mp4": "인트로 쓰기", "b.mp4": ""}))
     assert load_ai_state(path).memos == {"recordings/a.mp4": "인트로 쓰기"}  # 빈 메모는 저장하지 않는다
+
+
+def test_nose_tip_narrows_only_the_middle():
+    """콧기둥 좁히기: 코끝·콧기둥(가운데) 폭만 줄이고 콧볼 바깥은 그대로 (콧볼은 nose_slim이 따로)."""
+    from ks_studio.core.beauty import NOSE_TIP_MAX
+
+    assert nose_squeeze(fake_face(), 0.0, tip=0.0) is None
+    squeeze = nose_squeeze(fake_face(), 0.0, tip=1.0)  # 코 가운데 (500, 495), 콧볼 바깥까지 80px, 코끝 반폭 32px
+    tip = NOSE_TIP_KEEP * 80
+    xs = np.array([500.0, 500 - tip / 2, 500 - tip, 500 + tip, 420, 380])
+    dx, dy = squeeze_shift(squeeze, xs, np.full(len(xs), 495.0))
+    assert dx[0] == 0  # 한가운데
+    assert math.isclose(dx[1], tip / 2 * NOSE_TIP_MAX, rel_tol=1e-6)  # 거리에 비례 → 모양 그대로 좁아진다
+    assert math.isclose(dx[2], tip * NOSE_TIP_MAX, rel_tol=1e-6) and math.isclose(dx[3], -tip * NOSE_TIP_MAX, rel_tol=1e-6)
+    assert dx[4] == 0 and dx[5] == 0  # 콧볼 바깥 · 볼: 그대로
+    assert np.allclose(dy, 0)
+
+
+def test_nose_tip_and_wings_add_up():
+    both = nose_squeeze(fake_face(), 1.0, tip=1.0)
+    wing_only, tip_only = nose_squeeze(fake_face(), 1.0), nose_squeeze(fake_face(), 0.0, tip=1.0)
+    xs, ys = np.linspace(380, 620, 25), np.full(25, 495.0)
+    assert np.allclose(squeeze_shift(both, xs, ys)[0], squeeze_shift(wing_only, xs, ys)[0] + squeeze_shift(tip_only, xs, ys)[0])

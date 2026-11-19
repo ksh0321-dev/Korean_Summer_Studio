@@ -1,6 +1,5 @@
-"""사진 가져오기(사진 → 무음 영상)와 지금 화면 저장."""
+"""그림 읽기(RGBA · 깨진 파일)와 지금 화면 저장."""
 
-import av
 import numpy as np
 import pytest
 
@@ -9,7 +8,7 @@ pytest.importorskip("cv2")
 from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from ks_studio.services.still import image_to_video, is_image, read_image, save_still  # noqa: E402
+from ks_studio.services.still import is_image, read_image, read_image_rgba, save_still  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -24,24 +23,18 @@ def _png(path, w=101, h=60):
     return path
 
 
-def test_image_to_video_makes_even_sized_silent_clip(tmp_path):
+def test_read_image_gives_rgb_and_rgba(tmp_path):
     photo = _png(tmp_path / "photo.png")
     assert is_image(photo) and not is_image(tmp_path / "a.mp4")
-    out = image_to_video(photo, tmp_path / "photo.mp4", seconds=1.0, fps=30)
-    with av.open(str(out)) as c:
-        frames = [f.to_ndarray(format="rgb24") for f in c.decode(video=0)]
-        assert not c.streams.audio
-    assert len(frames) == 30 and frames[0].shape == (60, 100, 3)  # 홀수 폭은 짝수로
-    assert abs(int(frames[0][30, 50, 2]) - 0xCC) < 12
+    rgb, rgba = read_image(photo), read_image_rgba(photo)
+    assert rgb.shape == (60, 101, 3) and rgba.shape == (60, 101, 4)
+    assert abs(int(rgb[30, 50, 2]) - 0xCC) < 3 and (rgba[..., 3] == 255).all()  # 투명도 없는 그림은 알파 255
 
 
-def test_image_to_video_rejects_broken_file(tmp_path):
+def test_broken_image_reads_as_none(tmp_path):
     bad = tmp_path / "bad.png"
     bad.write_bytes(b"not an image")
-    assert read_image(bad) is None
-    with pytest.raises(ValueError):
-        image_to_video(bad, tmp_path / "bad.mp4")
-    assert not (tmp_path / "bad.mp4").exists()
+    assert read_image(bad) is None and read_image_rgba(bad) is None
 
 
 def test_save_still_roundtrip(tmp_path):

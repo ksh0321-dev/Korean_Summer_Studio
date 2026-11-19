@@ -18,6 +18,7 @@ import av
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 
+from ks_studio.core.stills import STILL_FPS, STILL_MAX_SECONDS, is_still
 from ks_studio.services.foreground import yield_to_playback
 from ks_studio.services.yuv import to_rgb
 
@@ -37,6 +38,7 @@ class MediaInfo:
     width: int
     height: int
     has_audio: bool
+    still: bool = False  # 그림 (core.stills — 길이는 STILL_MAX_SECONDS로 둔다)
 
     @property
     def duration(self) -> float:
@@ -50,7 +52,14 @@ class Thumbnails:
 
 
 def probe(path: Path) -> MediaInfo | None:
-    """영상 스트림이 없거나 읽을 수 없으면 None."""
+    """영상 스트림이 없거나 읽을 수 없으면 None. 그림은 STILL_FPS로 STILL_MAX_SECONDS짜리 소리 없는 원본."""
+    if is_still(path):
+        from ks_studio.services.still import read_image_rgba
+
+        rgba = read_image_rgba(path)
+        if rgba is None:
+            return None
+        return MediaInfo(round(STILL_MAX_SECONDS * STILL_FPS), STILL_FPS, rgba.shape[1], rgba.shape[0], False, still=True)
     try:
         with av.open(str(path)) as container:
             if not container.streams.video:
@@ -119,7 +128,16 @@ def fit_rgb(frame: av.VideoFrame, width: int, height: int) -> np.ndarray:
 
 
 def compute_thumbnails(path: Path) -> Thumbnails:
-    """키프레임만 풀어서 빠르게 만든다 (우리 녹화본은 1초마다 키프레임)."""
+    """키프레임만 풀어서 빠르게 만든다 (우리 녹화본은 1초마다 키프레임). 그림은 한 장 (투명한 곳은 검게)."""
+    if is_still(path):
+        from ks_studio.services.still import read_image_rgba
+
+        rgba = read_image_rgba(path)
+        if rgba is None:
+            return Thumbnails(np.zeros(0), np.zeros((0, THUMB_SIZE[1], THUMB_SIZE[0], 3), np.uint8))
+        over_black = (rgba[..., :3].astype(np.uint16) * rgba[..., 3:] // 255).astype(np.uint8)
+        frame = av.VideoFrame.from_ndarray(np.ascontiguousarray(over_black), format="rgb24")
+        return Thumbnails(np.zeros(1), fit_rgb(frame, *THUMB_SIZE)[None])
     times, images = [], []
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
@@ -183,7 +201,9 @@ class SourceCache(QObject):
         return info
 
     def audio(self, path: Path) -> np.ndarray:
-        """기다려서 받는다 (렌더 스레드용). 처음엔 수 초 걸릴 수 있다."""
+        """기다려서 받는다 (렌더 스레드용). 처음엔 수 초 걸릴 수 있다. 그림은 소리가 없다."""
+        if is_still(path):
+            return np.zeros(0, np.int16)
         path = self.media(path)
         key = str(path)
         with self._path_lock(key):

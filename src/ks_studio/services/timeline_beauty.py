@@ -256,9 +256,11 @@ class TimelineBeauty:
 
 
 def work_size(source: tuple[int, int], output: tuple[int, int], clip: Clip) -> tuple[int, int]:
-    """보정할 크기: 출력을 채우는 데 필요한 만큼만 (원본보다 크게는 안 함). 클립을 키웠거나 잘라 냈으면 그만큼 더 크게."""
+    """보정할 크기: 출력을 채우는 데 필요한 만큼만 (원본보다 크게는 안 함). 클립을 키웠거나 잘라 냈으면 그만큼 더 크게.
+    90°·270° 돌린 클립은 돌린 뒤의 가로·세로로 견준다 (원본 세로가 출력 가로를 채워야 한다)."""
     w, h = source
-    need = max(output[0] / w, output[1] / h) * max(1.0, clip.scale)
+    out_w, out_h = (output[1], output[0]) if clip.rotation % 180 == 90 else output
+    need = max(out_w / w, out_h / h) * max(1.0, clip.scale)
     left, top, right, bottom = clip.crop
     need /= max(0.25, min(1 - left - right, 1 - top - bottom))
     scale = min(1.0, need)

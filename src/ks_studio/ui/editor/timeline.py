@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QMenu, QScrollBar, QWidget
 
 from ks_studio.core.edits import add_track, move_clip, move_to, trim_clip
 from ks_studio.core.highlight_cuts import HighlightBook
+from ks_studio.core.stills import still_frames
 from ks_studio.core.project import DEFAULT_VIDEO_TRACKS, MAIN_TRACK, MIN_VIDEO_TRACKS, Clip, Placed, Project
 from ks_studio.core.subtitles import MIN_CUE, move_cue, update_cue
 from ks_studio.core.workspace import Workspace
@@ -1048,7 +1049,7 @@ class TimelineWidget(QWidget):
         info = self._sources.info(Path(path))
         if info is None or info.frames == 0:
             return self._project.fps
-        return self._project.length(Clip(path, 0, info.frames, fps=info.fps))
+        return self._project.length(Clip(path, 0, still_frames(info.fps) if info.still else info.frames, fps=info.fps))
 
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasFormat(MIME_MEDIA):

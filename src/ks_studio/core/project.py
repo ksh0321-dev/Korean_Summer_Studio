@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ks_studio.core.jsonio import write_json_atomic
+from ks_studio.core.stills import is_still
 from ks_studio.core.subtitles import CaptionStyle, Subtitles
 
 PROJECT_FPS = 30
@@ -84,8 +85,9 @@ class Clip:
 
     @property
     def covers(self) -> bool:
-        """화면을 다 덮는지 (기본 크기·위치·투명도). 덮으면 그 아래 줄은 그릴 필요가 없다."""
-        return self.scale == 1.0 and self.pos_x == 0.5 and self.pos_y == 0.5 and self.opacity == 1.0
+        """화면을 다 덮는지 (기본 크기·위치·투명도). 덮으면 그 아래 줄은 그릴 필요가 없다.
+        그림 클립은 투명한 곳이 있을 수 있어 덮지 않는 것으로 본다 (V1에 놓아도 검은 바탕 위에 얹힌다)."""
+        return self.scale == 1.0 and self.pos_x == 0.5 and self.pos_y == 0.5 and self.opacity == 1.0 and not is_still(self.source)
 
 
 @dataclass(frozen=True)

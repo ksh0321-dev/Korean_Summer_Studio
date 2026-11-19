@@ -81,3 +81,21 @@ def test_export_video_applies_grade(workspace, tmp_path):
 
     a, b = middle(plain), middle(graded)
     assert b[0] > a[0] + 20 and b[2] < a[2] - 20
+
+
+def test_source_grade_runs_at_output_size_not_source_size(workspace):
+    """색 보정 LUT는 출력을 채울 만큼 줄인 뒤에 입힌다 (4K 원본을 1080p로 낼 때 4K로 입히면 몇 배 느리다). 색은 같다."""
+    save_color_state(workspace.color_settings_file, ColorState({"blue.mp4": WARM}))
+    project = Project(fps=30, clips=(Clip("blue.mp4", 0, 6, fps=30),))
+
+    def render(size):
+        renderer = TimelineRenderer(project, workspace, SourceCache(), (size, size), "rgb24")
+        frames = list(renderer.frames(with_audio=False))
+        return renderer, frames[2][1].to_ndarray(format="rgb24")
+
+    small, small_frame = render(SIZE // 4)
+    assert {(w, h) for _, w, h in small._luts} == {(SIZE // 4, SIZE // 4)}  # 원본(64px)이 아니라 출력(16px) 크기에서
+    _, full_frame = render(SIZE)
+    a = small_frame[SIZE // 8, SIZE // 8].astype(int)
+    b = full_frame[SIZE // 2, SIZE // 2].astype(int)
+    assert np.abs(a - b).max() <= 3

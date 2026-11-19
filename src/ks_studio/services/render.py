@@ -21,6 +21,7 @@ import numpy as np
 
 from ks_studio.core.color import grade, shape
 from ks_studio.core.project import MAIN_TRACK, Clip, Project, Sound
+from ks_studio.core.stills import is_still
 from ks_studio.core.workspace import Workspace
 from ks_studio.services.yuv import convert, from_rgb, to_rgb
 from ks_studio.services.sources import AUDIO_RATE, SourceCache, fit_rgb
@@ -87,6 +88,20 @@ def fit_size(size: tuple[int, int], box: tuple[int, int]) -> tuple[int, int]:
     return max(2, round(size[0] * scale) // 2 * 2), max(2, round(size[1] * scale) // 2 * 2)
 
 
+def resize_rgba(rgba: np.ndarray, width: int, height: int) -> np.ndarray:
+    """RGBA 그림 크기 바꾸기. 알파를 곱한 채로 줄였다가 되돌린다 — 그냥 줄이면 투명한 곳의 색(대개 검정)이 가장자리로 번진다."""
+    if (rgba.shape[1], rgba.shape[0]) == (width, height):
+        return rgba
+    alpha = rgba[..., 3:4].astype(np.uint32)
+    premultiplied = rgba.copy()
+    premultiplied[..., :3] = (rgba[..., :3].astype(np.uint32) * alpha + 127) // 255
+    out = convert(av.VideoFrame.from_ndarray(premultiplied, format="rgba"), "rgba", width, height).to_ndarray()
+    alpha = out[..., 3:4].astype(np.uint32)
+    rgb = np.minimum(255, (out[..., :3].astype(np.uint32) * 255 + alpha // 2) // np.maximum(alpha, 1))
+    out[..., :3] = np.where(alpha > 0, rgb, 0)
+    return out
+
+
 def layer_rect(width: int, height: int, canvas: tuple[int, int], clip: Clip) -> tuple[int, int, int, int]:
     """원본 (width, height)인 clip이 캔버스에 그려지는 영역 (x, y, w, h): 화면에 맞춘 크기 × scale, 가운데 = (pos_x, pos_y)."""
     fw, fh = fit_size((width, height), canvas)
@@ -114,6 +129,7 @@ class TimelineRenderer:
         self.samples_per_frame = AUDIO_RATE // project.fps
         self._luts: dict[tuple, av.filter.Graph] = {}
         self._cubes: dict[str, Path | None] = {}  # 원본 → 색 보정 .cube (색 보정 탭)
+        self._stills: dict[Path, np.ndarray | None] = {}  # 그림 원본 → RGBA (한 번만 읽는다)
 
     def audio_track(self) -> np.ndarray:
         """타임라인 전체 소리 (48kHz 모노 float32, 영상은 풀지 않는다) — 자막 음성 인식용."""
@@ -193,12 +209,15 @@ class TimelineRenderer:
             want = self._project.source_frame(clip, t - clip_start)
             if key not in decoders:
                 path = self._sources.media(self._workspace.resolve(clip.source))
-                if as_layer:
-                    convert = lambda d, c=clip: self._layer_image(self._prepare(d, c), c)  # noqa: E731
+                if is_still(clip.source):  # 그림: 한 번 준비한 것을 모든 프레임에 (투명도 그대로)
+                    source = self._still(path, clip, want, clip.out_frame, as_layer)
                 else:
-                    convert = lambda d, c=clip: self._fit(self._prepare(d, c))  # noqa: E731
-                blank = (lambda c=clip: self._blank_layer(c)) if as_layer else self._black
-                source = self._video(path, clip.fps, want, clip.out_frame, convert, blank)
+                    if as_layer:
+                        convert = lambda d, c=clip: self._layer_image(self._prepare(d, c), c)  # noqa: E731
+                    else:
+                        convert = lambda d, c=clip: self._fit(self._prepare(d, c))  # noqa: E731
+                    blank = (lambda c=clip: self._blank_layer(c)) if as_layer else self._black
+                    source = self._video(path, clip.fps, want, clip.out_frame, convert, blank)
                 decoders[key] = [source, *next(source)]
             entry = decoders[key]
             while entry[1] < want:
@@ -261,6 +280,48 @@ class TimelineRenderer:
         for k in range(produced, last):
             yield k, filler
 
+    def _still(self, path: Path, clip: Clip, first: int, last: int, as_layer: bool) -> Iterator[tuple[int, object]]:
+        """그림 클립: [first, last) 프레임 모두 같은 그림. 겹쳐 그릴 때는 RGBA(알파 그대로), 바탕일 때는 검은 바탕 위에."""
+        if path not in self._stills:
+            from ks_studio.services.still import read_image_rgba
+
+            self._stills[path] = read_image_rgba(path) if path.exists() else None
+            if self._stills[path] is None:
+                log.warning("그림을 읽을 수 없음 %s", path)
+        rgba = self._stills[path]
+        if rgba is None:
+            image = self._blank_layer(clip) if as_layer else self._black()
+        else:
+            rgba = self._prepare_still(rgba, clip)
+            if as_layer:
+                _, _, w, h = layer_rect(rgba.shape[1], rgba.shape[0], self._size, clip)
+                image = resize_rgba(rgba, w, h)
+            else:  # (그림은 화면을 덮지 않는 것으로 보아 바탕이 되지 않지만, 혹시 그러면) 검은 바탕 위에
+                over_black = (rgba[..., :3].astype(np.uint32) * rgba[..., 3:] // 255).astype(np.uint8)
+                image = self._fit(av.VideoFrame.from_ndarray(np.ascontiguousarray(over_black), format="rgb24"))
+        for k in range(first, max(first + 1, last)):
+            yield k, image
+
+    def _prepare_still(self, rgba: np.ndarray, clip: Clip) -> np.ndarray:
+        """그림의 _prepare: 출력을 채울 만큼 줄이기 → 색 보정·클립 LUT (RGB만) → 자르기·회전·뒤집기 (알파도) → 클립 색 (RGB만)."""
+        from ks_studio.services.timeline_beauty import work_size
+
+        h, w = rgba.shape[:2]
+        rgba = resize_rgba(rgba, *work_size((w, h), self._size, clip))
+        rgb, alpha = np.ascontiguousarray(rgba[..., :3]), rgba[..., 3:]
+        cube = self._source_cube(clip.source)
+        if cube is not None:
+            rgb = self._apply_lut(rgb, str(cube))
+        if clip.lut:
+            rgb = self._apply_lut(rgb, clip.lut)
+        rgba = np.concatenate([rgb, alpha], axis=2)
+        if clip.shaped:
+            rgba = shape(rgba, clip.crop, clip.rotation, clip.flip)
+        if clip.graded:
+            rgb = grade(np.ascontiguousarray(rgba[..., :3]), clip.brightness, clip.contrast, clip.saturation, clip.temperature, clip.look)
+            rgba = np.concatenate([rgb, rgba[..., 3:]], axis=2)
+        return np.ascontiguousarray(rgba)
+
     def _source_cube(self, source: str) -> Path | None:
         if source not in self._cubes:
             from ks_studio.services.grade import source_cube
@@ -270,15 +331,17 @@ class TimelineRenderer:
 
     def _prepare(self, decoded: av.VideoFrame, clip: Clip) -> av.VideoFrame:
         """맞추기 전에: (내보낼 때) AI 보정 → 원본 색 보정(색 보정 탭) → 클립 LUT → 자르기·회전·뒤집기 → 클립 색.
-        아무것도 안 했으면 그대로 (변환 비용 없음). AI 보정은 출력을 채울 만큼 줄인 크기로 입힌다 (services.timeline_beauty)."""
-        if self._beauty is not None and clip.source in self._beauty.settings:
-            from ks_studio.services.timeline_beauty import work_size
+        아무것도 안 했으면 그대로 (변환 비용 없음). 무엇이든 하면 먼저 출력을 채울 만큼만 줄인다 (work_size) —
+        4K 원본에 색 보정을 4K 그대로 입히면 1080p 내보내기가 몇 배 느렸다. AI 보정은 그 크기로 줄이며 입힌다."""
+        from ks_studio.services.timeline_beauty import work_size
 
+        if self._beauty is not None and clip.source in self._beauty.settings:
             decoded = self._beauty.apply(decoded, clip, work_size((decoded.width, decoded.height), self._size, clip))
         cube = self._source_cube(clip.source)
         if not (clip.shaped or clip.graded or cube):
             return decoded
-        rgb = to_rgb(decoded)
+        size = work_size((decoded.width, decoded.height), self._size, clip)
+        rgb = to_rgb(decoded) if size == (decoded.width, decoded.height) else to_rgb(decoded, *size)
         if cube is not None:
             rgb = self._apply_lut(rgb, str(cube))
         if not (clip.shaped or clip.graded):
@@ -323,7 +386,7 @@ class TimelineRenderer:
         return np.zeros((2, 2, 3), np.uint8)
 
     def _paste(self, canvas: np.ndarray, image: np.ndarray, clip: Clip, alpha: float) -> None:
-        """image를 clip의 위치에 alpha만큼 섞어 그린다 (화면 밖으로 나간 부분은 자른다)."""
+        """image를 clip의 위치에 alpha만큼 섞어 그린다 (화면 밖으로 나간 부분은 자른다). RGBA(그림)면 화소마다 알파 × alpha."""
         h, w = image.shape[:2]
         H, W = canvas.shape[:2]
         if (w, h) == (W, H) and clip.pos_x == 0.5 and clip.pos_y == 0.5:
@@ -334,6 +397,11 @@ class TimelineRenderer:
         if cx0 >= cx1 or cy0 >= cy1 or alpha <= 0:
             return
         part = image[cy0 - y0 : cy1 - y0, cx0 - x0 : cx1 - x0]
+        if part.shape[2] == 4:
+            weight = part[..., 3:4].astype(np.float32) * (alpha / 255)
+            region = canvas[cy0:cy1, cx0:cx1].astype(np.float32)
+            canvas[cy0:cy1, cx0:cx1] = np.rint(region + (part[..., :3] - region) * weight).astype(np.uint8)
+            return
         if alpha >= 1:
             canvas[cy0:cy1, cx0:cx1] = part
         else:

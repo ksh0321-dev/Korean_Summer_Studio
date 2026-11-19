@@ -76,6 +76,7 @@ from ks_studio.core.backups import make_backup
 from ks_studio.core.history import History
 from ks_studio.core.project import MAIN_TRACK, TIMELINE_FPS_CHOICES, Clip, Project, timeline_fps_for
 from ks_studio.core.settings import MEDIA_COPY, AppSettings
+from ks_studio.core.stills import is_still, still_frames
 from ks_studio.core.workspace import Workspace
 from ks_studio.services.cleanup import derived_files, remove_files, size_of
 from ks_studio.services.optimize import Optimizer, Plan, inspect
@@ -615,7 +616,7 @@ class EditorPage(QWidget):
             return
         jobs: dict[str, Path] = {}
         for placed in self.project.placed():
-            if placed.track == MAIN_TRACK and placed.clip.source not in jobs:
+            if placed.track == MAIN_TRACK and placed.clip.source not in jobs and not is_still(placed.clip.source):  # 그림은 점수가 없다
                 path = self._workspace.resolve(placed.clip.source)
                 if path.exists():
                     jobs[placed.clip.source] = path
@@ -999,7 +1000,8 @@ class EditorPage(QWidget):
         project = self.project
         if project.duration == 0:  # 빈 타임라인이면 첫 원본의 fps(30/60)를 따른다
             project = set_fps(project, timeline_fps_for(info.fps))
-        clip = Clip(self._workspace.to_source(path), 0, info.frames, fps=info.fps)
+        length = still_frames(info.fps) if info.still else info.frames  # 그림은 5초로 놓고 타임라인에서 늘인다
+        clip = Clip(self._workspace.to_source(path), 0, length, fps=info.fps)
         if track == MAIN_TRACK:
             edited = insert_clip(project, position, clip)
         else:
@@ -1016,17 +1018,7 @@ class EditorPage(QWidget):
         if self._workspace is None:
             return
         rejected = []
-        from ks_studio.services.still import image_to_video, is_image
-
-        for path in paths:
-            if is_image(path):  # 사진 → 5초짜리 영상 (나머지는 영상과 똑같이 다룬다)
-                try:
-                    video = image_to_video(path, _unique_path(self._workspace.media_dir, path.stem + ".mp4"))
-                except (OSError, ValueError) as e:
-                    rejected.append(f"{path.name} ({e})")
-                    continue
-                self._apply(add_media(self.project, self._workspace.to_source(video)))
-                continue
+        for path in paths:  # 그림(사진·PNG)도 영상처럼 그대로 가져온다 — 투명도·길이 자유 (core.stills)
             if probe(path) is None:
                 rejected.append(path.name)
                 continue
@@ -1059,7 +1051,7 @@ class EditorPage(QWidget):
 
     def _optimize_state(self, path: Path) -> tuple[str, bool]:
         """(워크스페이스에 보일 상태 줄, 타임라인에 못 넣는지). 사본이 필요한데 없으면 만들기를 요청한다."""
-        if self._workspace is None or not path.exists():
+        if self._workspace is None or not path.exists() or is_still(path):  # 그림은 사본이 필요 없다
             return "", False
         if path not in self._plans:
             self._plans[path] = inspect(path)  # 파일 머리만 읽어 금방 끝난다
