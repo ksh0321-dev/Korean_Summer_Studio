@@ -1,11 +1,13 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]  # 77: license = "MIT" (SPDX) · license-files
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ks-studio"
 dynamic = ["version"]  # src/ks_studio/__init__.py의 __version__
 description = "Korean Summer 녹화 + 컷편집 + AI 보정 + 내보내기"
+license = "MIT"  # 코드만. AI 모델·글꼴은 THIRD_PARTY_NOTICES.md (InsightFace 모델은 비상업 연구용)
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12"
 dependencies = [
     "PySide6>=6.8",

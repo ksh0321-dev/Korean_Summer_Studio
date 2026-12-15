@@ -116,7 +116,7 @@ python -m ks_studio --selftest
 
 | 모델 | 크기 | 쓰는 곳 | 출처 |
 |---|---|---|---|
-| 얼굴 | 약 290MB | AI 보정 전체 · 얼굴 흐리기 | [InsightFace](https://github.com/deepinsight/insightface) buffalo_l |
+| 얼굴 | 약 290MB | AI 보정 전체 · 얼굴 흐리기 · 하이라이트 표정 점수 | [InsightFace](https://github.com/deepinsight/insightface) buffalo_l (코드 MIT · **모델은 비상업 연구용** — [라이선스](#라이선스)) |
 | 체형 | 약 70MB | 체형 보정 · 얼굴 작게 | [RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose) (Apache-2.0) · [MediaPipe selfie multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (Apache-2.0) |
 | MI-GAN | 28MB | 배경 메꾸기 (기본) | [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN) (MIT) |
 | LaMa | 208MB | 배경 메꾸기 (무늬까지) | [LaMa](https://github.com/advimman/lama) (Apache-2.0) |
@@ -316,3 +316,10 @@ models/          AI 모델 — 앱에서 내려받음, 저장소에 올리지 �
 
 모든 경로가 앱 폴더 기준이라 폴더째 옮겨도 됩니다. 다른 PC로 옮길 때는 `user\`(와 받아 둔 `models\`)만 같이 옮기면 됩니다.
 앱 폴더 안에 프로젝트를 만들었다면 그 프로젝트 폴더도 같이 옮겨야 합니다. 새 버전 exe로 바꿀 때는 ⚙ 설정 › 기본값 › **이전 버전에서 가져오기…**가 이 일을 대신합니다.
+
+## 라이선스
+
+- KS Studio의 코드는 [MIT License](LICENSE)를 따릅니다 (Copyright (c) 2026 ksh0321-dev). 누구나 쓰고 고치고 다시 배포할 수 있으며, 저작권 표시와 라이선스 문구만 남기면 됩니다.
+- KS Studio는 무료로 배포합니다. 작성자는 이 프로그램(소프트웨어) 자체를 팔거나 사용료를 받는 방식으로 수익을 얻지 않습니다.
+- MIT License는 이 저장소의 코드에만 적용됩니다. 앱에 들어 있는 글꼴(Pretendard)과 앱이 내려받아 쓰는 AI 모델은 각자의 라이선스를 따릅니다 — [제3자 라이선스 고지](THIRD_PARTY_NOTICES.md).
+- **주의:** 얼굴 보정·얼굴 흐리기·하이라이트 분할의 표정 점수에 쓰는 InsightFace buffalo_l 모델은 InsightFace 안내에 따라 **비상업 연구 목적으로만** 쓸 수 있습니다. 이 기능을 상업 목적으로 쓰려면 InsightFace에서 상업 라이선스를 따로 받아야 합니다.

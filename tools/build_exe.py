@@ -36,6 +36,8 @@ GUIDE = """KS Studio {version}
   예전 폴더를 고른다. 설정·프리셋·자막 모양·용어집과 (고르면) AI 모델을 복사하고, 예전 프로젝트는 그 자리에서 이어서 연다.
   예전 폴더 안에 프로젝트가 있으면, 예전 폴더를 지우기 전에 프로젝트 › 프로젝트 복제…로 옮겨 둔다.
 문제가 생기면: user\\logs\\ks_studio.log 를 보내 주세요.
+라이선스: KS Studio 코드는 MIT (LICENSE). AI 모델·글꼴은 각자의 라이선스 (THIRD_PARTY_NOTICES.md) —
+  얼굴 보정·얼굴 흐리기에 쓰는 InsightFace 모델은 비상업 연구 목적으로만 쓸 수 있다.
 """
 
 
@@ -62,6 +64,8 @@ def main() -> int:
     print("빌드:", " ".join(command), flush=True)
     subprocess.run(command, check=True, cwd=ROOT, env=env)
     (out / "사용법.txt").write_text(GUIDE.format(version=__version__), encoding="utf-8")
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):  # 코드 라이선스(MIT) · 모델·글꼴 라이선스 고지
+        shutil.copy2(ROOT / name, out / name)
     if args.with_models and (ROOT / "models").exists():
         shutil.copytree(ROOT / "models", out / "models", dirs_exist_ok=True)
     print(f"\n완성: {out}  ({folder_size(out):.1f}GB, {time.monotonic() - started:.0f}초)", flush=True)
